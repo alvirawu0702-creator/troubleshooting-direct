@@ -8,6 +8,9 @@ const hash=(s:string)=>createHash('sha256').update(s).digest()
 const auth=hash('Bearer '+token)
 let inFlight=0
 const server=createServer(async(req,res)=>{
+  if (req.method==='GET' && req.url==='/healthz') {
+    res.writeHead(200,{'cache-control':'no-store'}).end();return
+  }
   if (req.url!=='/fetch' || req.method!=='POST' || !timingSafeEqual(hash(req.headers.authorization || ''),auth)) {
     res.writeHead(403).end();return
   }
@@ -29,4 +32,5 @@ const server=createServer(async(req,res)=>{
 })
 server.requestTimeout=15000
 server.headersTimeout=10000
-server.listen(Number(process.env.MEDIA_FETCHER_PORT || 8091),process.env.MEDIA_FETCHER_HOST || '127.0.0.1')
+const port=process.env.MEDIA_FETCHER_PORT || (process.env.NODE_ENV==='production' && process.env.PORT) || 8091
+server.listen(Number(port),process.env.MEDIA_FETCHER_HOST || '127.0.0.1')

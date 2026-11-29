@@ -2,11 +2,11 @@
 
 ## 在 Railway 部署工作台
 
-仓库根目录包含工作台页面、Node.js 服务和数据库迁移。Railway 使用 `railway.json` 和 `Dockerfile` 构建 Web 服务，登录入口是 `/admin/`。
+仓库根目录包含工作台页面、Node.js 服务和数据库迁移。Railway 自动识别根目录的 `Dockerfile`。两项服务的启动和健康检查设置分别保存在 Railway 服务设置中，工作台登录入口为 `/admin/`。
 
 1. 在 Railway 项目中添加 PostgreSQL 服务，再创建一个连接此 GitHub 仓库的 Web 服务。选择要部署的分支，根目录使用仓库根目录。
 2. 为 Web 服务挂载一个路径为 `/data` 的 Volume，保持单实例。在设置中生成 Railway 公网域名，或绑定自己的 HTTPS 域名。Railway 会注入 `PORT` 和卷的实际挂载路径。[Railway 卷文档](https://docs.railway.com/volumes)
-3. 按下表设置 Web 服务变量后部署。容器启动时执行数据库迁移。Railway 收到 `GET /healthz` 的成功响应后开始切换流量。[Railway 健康检查](https://docs.railway.com/deployments/healthchecks)
+3. Web 服务沿用镜像默认启动命令，将 Healthcheck Path 设为 `/healthz`。按下表设置服务变量后部署。容器启动时执行数据库迁移。Railway 收到健康检查的成功响应后开始切换流量。[Railway 健康检查](https://docs.railway.com/deployments/healthchecks)
 4. 打开该域名下的 `/admin/`，选择「账号密码登录」，使用 `admin` 和设置的初始密码登录。可在「系统设置」中配置 GLM、飞书连接和审批流程。飞书登录的重定向地址是此 HTTPS 源加 `/admin/auth/callback`，卡片回调地址是同一源加 `/admin/feishu/card-callback`。
 
 | Web 服务变量 | 用途与取值 |
@@ -15,7 +15,7 @@
 | `ADMIN_INITIAL_PASSWORD` | 首次建库时为管理员设置独立的 16–128 字符强密码，保存在 Railway 变量中。已建账号通过后台修改密码。 |
 | `APP_ORIGIN` | 使用自定义域名时填写工作台完整 HTTPS 源。使用 Railway 分配的域名时由 `RAILWAY_PUBLIC_DOMAIN` 提供。 |
 
-需要导入外链图片时，可用同一仓库再建一个名为 `media-fetcher` 的私网服务，将其配置文件路径设为 `/railway.media.json`。设置 `MEDIA_FETCHER_HOST=::` 和 `MEDIA_FETCHER_PORT=8091`。为两个服务配置相同的 `MEDIA_FETCHER_TOKEN`（随机生成，至少 32 个字符），并为 Web 服务设置 `MEDIA_FETCHER_URL=http://media-fetcher.railway.internal:8091/fetch`。素材服务只需要私网连接和专属令牌。[Railway 私网文档](https://docs.railway.com/networking/private-networking)
+需要导入外链图片时，用同一仓库创建名为 `media-fetcher` 的私网服务。将 Custom Start Command 设为 `node src/media-fetcher.ts`、Healthcheck Path 设为 `/healthz`，并设置 `MEDIA_FETCHER_HOST=::` 和 `PORT=8091`。为两个服务配置相同的 `MEDIA_FETCHER_TOKEN`（随机生成，至少 32 个字符），并为 Web 服务设置 `MEDIA_FETCHER_URL=http://media-fetcher.railway.internal:8091/fetch`。素材服务只需要私网连接和专属令牌。[Railway 私网文档](https://docs.railway.com/networking/private-networking)
 
 PostgreSQL 保存知识、流程、版本和审核记录，Web 服务卷保存原文、素材和工作台的加密配置。全新部署从空资料库开始。备份和迁移需要同时涵盖数据库与卷。从 Windows 本机迁移时，飞书、GLM 和网站发布签名配置需要通过目标环境重新配置。面向车主的 Field Guide 网站独立部署，网站同步还需要对应站点的发布签名配置。
 
