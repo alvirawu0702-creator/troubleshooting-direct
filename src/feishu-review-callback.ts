@@ -1,3 +1,4 @@
+import {inheritedTitleJoin} from './flow-title.ts';
 import {createDecipheriv,createHash,timingSafeEqual} from 'node:crypto';
 import type {IncomingHttpHeaders,IncomingMessage,ServerResponse} from 'node:http';
 import type {Db} from './db.ts';
@@ -78,7 +79,7 @@ export async function handleFeishuReviewCallback(db:Db,config:ReviewNotification
   try {
     // Derive the snapshot, recipient and revision from the notification that produced this card.
     const {rows}=await db.query(`SELECT j.payload,COALESCE(n.title,j.payload->>'title') AS title FROM job j
-      JOIN review r ON r.id=j.payload->>'reviewId' LEFT JOIN flow_knowledge_name n ON n.flow_id=r.flow_id
+      JOIN review r ON r.id=j.payload->>'reviewId' ${inheritedTitleJoin('r')}
       WHERE j.id=$1 AND j.kind='notify' AND j.payload->>'tenant'=$2
       AND j.payload->>'recipient'=$3 AND NOT coalesce((j.payload->>'returned')::boolean,false)`,[command.notificationId,config.tenantKey,actor.open_id]);
     expect(rows.length,403,'这张审批卡片未分配给你');

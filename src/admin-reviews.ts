@@ -1,3 +1,4 @@
+import {inheritedTitleJoin} from './flow-title.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { createAdminIdentity } from './admin-identity.ts';
 import type { Db } from './db.ts';
@@ -58,7 +59,7 @@ export async function handleAdminReviews(db:Db, identity:Identity, req:IncomingM
   }
   if (assigned) {
     const rows = await db.query(`SELECT r.id,r.revision,r.state,COALESCE(n.title,r.graph->>'title') AS title,r.draft_id AS "draftId",r.created_at AS "createdAt"
-      FROM review r LEFT JOIN flow_knowledge_name n ON n.flow_id=r.flow_id WHERE r.reviewers @> $1::jsonb AND r.tenant_key=$2
+      FROM review r ${inheritedTitleJoin('r')} WHERE r.reviewers @> $1::jsonb AND r.tenant_key=$2
       ORDER BY (r.state='pending') DESC,r.created_at DESC,r.id`,[JSON.stringify([actor.id]),actor.tenant]);
     return json(res, rows.rows);
   }
@@ -86,7 +87,7 @@ export async function handleAdminReviews(db:Db, identity:Identity, req:IncomingM
     (active.direct_link OR jsonb_array_length(COALESCE(active.summary->'seriesCodes','[]'::jsonb))>0) AS "siteEligible",
     (SELECT max(a.id) FROM audit a WHERE (a.resource=active.id AND a.action='publish')
       OR (a.resource=f.id AND a.action IN ('enable-flow','disable-flow','offline','rollback','withdraw','rename-flow'))) AS "requiredSequence"
-    FROM review r JOIN flow f ON f.id=r.flow_id LEFT JOIN flow_knowledge_name n ON n.flow_id=f.id
+    FROM review r JOIN flow f ON f.id=r.flow_id ${inheritedTitleJoin('r')}
     LEFT JOIN flow_release active ON active.review_id=r.id
     WHERE r.id=$1 AND r.tenant_key=$2`,[id,actor.tenant]);
   expect(connected || snapshot.publicationMode==='direct',409,'请在系统设置中完成飞书身份验证后使用审核功能');
@@ -122,7 +123,9 @@ export async function handleAdminReviews(db:Db, identity:Identity, req:IncomingM
     state,attempts,last_error AS error,(result->>'delivered')::boolean AS delivered
     FROM job WHERE kind='notify' AND payload->>'reviewId'=$1 AND payload->>'tenant'=$2
     ORDER BY returned,recipient,id`, [id, actor.tenant]);
-  return json(res, {...snapshot, ...site, sourceBlocks, canDecide:snapshot.state === 'pending' && isAssigned && !snapshot.votes[actor.id],
+  const canEditPublished=snapshot.state==='published' && !snapshot.disabled && Boolean(snapshot.releaseId)
+    && snapshot.releaseId===activeRelease && actor.roles.some(role=>editing.includes(role));
+  return json(res, {...snapshot, ...site, sourceBlocks, canEditPublished, canDecide:snapshot.state === 'pending' && isAssigned && !snapshot.votes[actor.id],
     canCancel:snapshot.state === 'pending' && isAdmin,
     notifications:notices.rows.map(notice => ({...notice, canRetry:isAdmin && notice.state === 'failed'}))});
 }

@@ -1,3 +1,4 @@
+import {inheritedTitleJoin} from './flow-title.ts';
 import { randomUUID } from 'node:crypto';
 import type { Db } from './db.ts';
 import { expect } from './errors.ts';
@@ -38,11 +39,14 @@ export async function initializeLibrary(db:Db) {
 const sourceFields=`kr.knowledge_id AS "knowledgeId",kr.revision AS "knowledgeRevision",
   ka.revision AS "latestKnowledgeRevision",ka.status AS "knowledgeStatus",n.knowledge_id AS "titleKnowledgeId"`;
 const sourceJoins=`LEFT JOIN kb_revision kr ON kr.source_id=d.source_id LEFT JOIN kb_article ka ON ka.id=kr.knowledge_id
-  LEFT JOIN flow_knowledge_name n ON n.flow_id=d.flow_id`;
-const libraryRows = `SELECT d.flow_id AS id,d.id AS "draftId",COALESCE(n.title,d.graph->>'title') AS title,d.revision,${sourceFields},
+  ${inheritedTitleJoin('d')}`;
+const editBaseFields=`d.edit_base_release_id AS "editBaseReleaseId",(d.edit_base_release_id IS NULL OR
+  (d.edit_base_release_id=f.active_release_id AND d.edit_base_epoch=f.epoch AND NOT f.disabled) IS TRUE) AS "editBaseCurrent"`;
+const libraryRows = `SELECT d.flow_id AS id,d.id AS "draftId",COALESCE(n.title,d.graph->>'title') AS title,d.revision,${sourceFields},${editBaseFields},
   d.graph->>'language' AS language,
   COALESCE(d.graph->'seriesCodes','[]'::jsonb) AS "seriesCodes",
   f.disabled,f.visibility_revision AS "visibilityRevision",f.active_release_id AS "activeReleaseId",
+  active.draft_id AS "activePublishedDraftId",
   CASE WHEN f.disabled THEN 'disabled'
     WHEN d.state='review' AND f.active_release_id IS NOT NULL THEN 'revision-review'
     WHEN d.state='review' THEN 'in-review'
@@ -57,6 +61,8 @@ const libraryRows = `SELECT d.flow_id AS id,d.id AS "draftId",COALESCE(n.title,d
   FROM local_admin_library_entries g JOIN draft d ON g.draft_id=d.id JOIN flow f ON f.id=d.flow_id
   JOIN knowledge_imports s ON s.id=d.source_id
   ${sourceJoins}
+  LEFT JOIN flow_release rel ON rel.id=f.active_release_id AND rel.withdrawn_at IS NULL AND NOT f.disabled
+  LEFT JOIN review active ON active.id=rel.review_id AND active.state='published' AND active.tenant_key=g.tenant_key
   LEFT JOIN LATERAL (SELECT id,publication_mode FROM review WHERE draft_id=d.id ORDER BY created_at DESC,id DESC LIMIT 1) snapshot ON true`;
 
 export async function listArticles(db:Db,params:URLSearchParams) {
@@ -104,11 +110,45 @@ export async function articleForGeneration(tx:Db,editor:Editor,flowId?:string) {
   return id;
 }
 
-export async function readArticleDraft(db:Db,id:string) {
+export async function openPublishedEdit(db:Db,id:string,editor:Editor) {
+  return db.tx(async tx=>{
+    await requireRole(tx,editor.tenant,editor.id,['editor','admin']);
+    const {id:flowId}=await one(tx,'SELECT id FROM flow WHERE id=(SELECT flow_id FROM draft WHERE id=$1) FOR UPDATE',[id]);
+    const {rows:[snapshot]}=await tx.query(`SELECT r.graph,r.source_id,rel.id AS release_id,f.epoch,
+      rel.summary->>'language' AS language,rel.summary->'seriesCodes' AS series
+      FROM flow f JOIN flow_release rel ON rel.id=f.active_release_id AND rel.withdrawn_at IS NULL
+      JOIN review r ON r.id=rel.review_id AND r.state='published' AND r.tenant_key=$3
+      WHERE f.id=$1 AND r.draft_id=$2 AND NOT f.disabled`,[flowId,id,editor.tenant]);
+    expect(snapshot,409,'只能编辑当前启用的发布版本，请刷新排障流详情');
+    const {rows:[existing]}=await tx.query(`SELECT id,state FROM draft WHERE flow_id=$1
+      AND edit_base_release_id=$2 AND edit_base_epoch=$3`,[flowId,snapshot.release_id,snapshot.epoch]);
+    if(existing) return existing;
+
+    // The review contains editable evidence, original media and button destinations.
+    // The public release graph has already been filtered for delivery.
+    if(snapshot.graph.language==null && snapshot.language) snapshot.graph.language=snapshot.language;
+    if(snapshot.graph.seriesCodes==null && snapshot.series) snapshot.graph.seriesCodes=snapshot.series;
+    const draft=await one(tx,`INSERT INTO draft(id,flow_id,source_id,owner_id,graph,edit_base_release_id,edit_base_epoch)
+      VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,state`,
+      [randomUUID(),flowId,snapshot.source_id,editor.id,JSON.stringify(snapshot.graph),snapshot.release_id,snapshot.epoch]);
+    await tx.query(`INSERT INTO local_admin_generations
+      (request_key,request_hash,source_id,method,draft_id,actor_id,tenant_key,updated_at)
+      VALUES($1,$2,$3,'edit-published',$4,$5,$6,now())`,
+      ['published-edit/'+draft.id,snapshot.release_id,snapshot.source_id,draft.id,editor.id,editor.tenant]);
+    await audit(tx,editor.id,'edit-published',draft.id,{releaseId:snapshot.release_id,fromDraft:id});
+    return draft;
+  });
+}
+
+export async function readArticleDraft(db:Db,id:string,tenant?:string) {
   const {defaults,knowledge_title,...saved}=await one(db,`SELECT d.*,f.disabled,f.service_links AS defaults,n.title AS knowledge_title,${sourceFields},
-    snapshot.id AS "reviewId",snapshot.publication_mode AS "publicationMode"
-    FROM draft d JOIN flow f ON f.id=d.flow_id ${sourceJoins} LEFT JOIN LATERAL
-    (SELECT id,publication_mode FROM review WHERE draft_id=d.id ORDER BY created_at DESC,id DESC LIMIT 1) snapshot ON true WHERE d.id=$1`,[id]);
+    snapshot.id AS "reviewId",snapshot.publication_mode AS "publicationMode",${editBaseFields},
+    active.draft_id AS "activePublishedDraftId",(active.draft_id=d.id) IS TRUE AS "canEditPublished"
+    FROM draft d JOIN flow f ON f.id=d.flow_id ${sourceJoins}
+    LEFT JOIN flow_release rel ON rel.id=f.active_release_id AND rel.withdrawn_at IS NULL AND NOT f.disabled
+    LEFT JOIN review active ON active.id=rel.review_id AND active.state='published' AND ($2::text IS NULL OR active.tenant_key=$2)
+    LEFT JOIN LATERAL
+    (SELECT id,publication_mode FROM review WHERE draft_id=d.id ORDER BY created_at DESC,id DESC LIMIT 1) snapshot ON true WHERE d.id=$1`,[id,tenant??null]);
   if(saved.titleKnowledgeId) saved.graph.title=knowledge_title;
   if(saved.state==='editing') saved.graph.service=defaults;
   return saved;
@@ -116,9 +156,9 @@ export async function readArticleDraft(db:Db,id:string) {
 
 export async function editArticleDraft(db:Db,id:string,body:any,editor:Editor) {
   return db.tx(async tx => {
-    const draft=await saveDraft(tx,id,body,editor.id,editor.tenant);
+    await saveDraft(tx,id,body,editor.id,editor.tenant);
     const changed=await tx.query('UPDATE local_admin_generations SET updated_at=now() WHERE draft_id=$1 RETURNING draft_id',[id]);
     if(!changed.rows.length) await one(tx,'SELECT draft_id FROM local_admin_library_entries WHERE draft_id=$1',[id]);
-    return draft;
+    return readArticleDraft(tx,id,editor.tenant);
   });
 }

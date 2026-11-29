@@ -24,7 +24,7 @@ export async function hasRebuildSource(db:Db,draftId:string,tenant:string) {
 }
 
 export async function presentDraftInstructions(db:Db,draft:any,tenant:string) {
-  if(draft.state!=='editing' || !Array.isArray(draft.graph?.steps) ||
+  if(draft.edit_base_release_id || draft.state!=='editing' || !Array.isArray(draft.graph?.steps) ||
       !draft.graph.steps.some((step:any)=>step && (!Array.isArray(step.bodyLayout) || (draft.graph.completionRulesVersion!==1 && step.kind==='stop')))) return draft.graph;
   const {rows:[source]}=await db.query(`SELECT s.blocks,k.suggestion
     FROM local_admin_generations g JOIN knowledge_imports s ON s.id=g.source_id

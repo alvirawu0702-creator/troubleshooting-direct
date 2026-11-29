@@ -1,3 +1,4 @@
+import {inheritedTitleJoin} from './flow-title.ts';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import type { Db } from './db.ts';
@@ -47,14 +48,14 @@ export function api(db:Db,config:AuthConfig,transport?:typeof fetch) {
   pub('GET','/api/public/series/:code/flows',({p,url})=>listSeriesFlows(db,p.code,url.searchParams.get('lang') ?? 'en'));
   const reviewFor=async (id:string,actor:Principal)=>{
     const {knowledge_title,...r}=await one(db,`SELECT r.*,n.title AS knowledge_title FROM review r
-      LEFT JOIN flow_knowledge_name n ON n.flow_id=r.flow_id WHERE r.id=$1 AND r.tenant_key=$2`,[id,config.tenantKey]);
+      ${inheritedTitleJoin('r')} WHERE r.id=$1 AND r.tenant_key=$2`,[id,config.tenantKey]);
     expect(editing.some(v=>actor.roles.includes(v)) || (actor.roles.includes('reviewer') && r.reviewers.includes(actor.id)),403,'无权读取本次审核');
     if(knowledge_title!=null)r.graph={...r.graph,title:knowledge_title};
     return r;
   };
   const draftFor=async (id:string)=>{
     const {knowledge_title,...d}=await one(db,`SELECT d.*,n.title AS knowledge_title FROM draft d
-      LEFT JOIN flow_knowledge_name n ON n.flow_id=d.flow_id WHERE d.id=$1`,[id]);
+      ${inheritedTitleJoin('d')} WHERE d.id=$1`,[id]);
     if(knowledge_title!=null)d.graph={...d.graph,title:knowledge_title};
     return d;
   };
@@ -86,7 +87,8 @@ export function api(db:Db,config:AuthConfig,transport?:typeof fetch) {
   get('/api/reviewers',editing,async ()=>(await db.query("SELECT open_id AS id FROM auth_members WHERE active AND tenant_key=$1 AND roles && ARRAY['reviewer','admin']::text[] ORDER BY open_id",[config.tenantKey])).rows);
   get('/api/members',admin,()=>auth.listMembers());
   write('PUT','/api/members/:id',admin,({actor,body,p})=>auth.setMember(actor,{...body,id:p.id}));
-  get('/api/flows',editing,async ()=> (await db.query('SELECT f.*,n.title FROM flow f LEFT JOIN flow_knowledge_name n ON n.flow_id=f.id ORDER BY f.slug')).rows);
+  get('/api/flows',editing,async ()=> (await db.query(`SELECT f.*,COALESCE(n.title,r.summary->>'title') AS title
+    FROM flow f LEFT JOIN flow_release r ON r.id=f.active_release_id ${inheritedTitleJoin('r','f.id')} ORDER BY f.slug`)).rows);
   write('POST','/api/flows',admin,({actor,body})=>configureFlow(db,actor.id,body,config.tenantKey));
   write('PATCH','/api/flows/:id',admin,({actor,body,p})=>configureFlow(db,actor.id,body,config.tenantKey,p.id));
   get('/api/flows/:id/releases',editing,async ({p})=>(await db.query('SELECT id,review_id,previous_id,created_at,withdrawn_at,reason FROM flow_release WHERE flow_id=$1 ORDER BY created_at DESC',[p.id])).rows);
@@ -139,7 +141,7 @@ export function api(db:Db,config:AuthConfig,transport?:typeof fetch) {
   });
   get('/api/internal/flows/:slug',[],async ({p})=>{
     const r=await one(db,`SELECT r.id,r.graph,n.title FROM flow f JOIN flow_release r ON r.id=f.active_release_id
-      LEFT JOIN flow_knowledge_name n ON n.flow_id=f.id WHERE f.slug=$1 AND NOT f.disabled AND r.withdrawn_at IS NULL`,[p.slug]);
+      ${inheritedTitleJoin('r')} WHERE f.slug=$1 AND NOT f.disabled AND r.withdrawn_at IS NULL`,[p.slug]);
     return {releaseId:r.id,graph:r.title==null?r.graph:{...r.graph,title:r.title}};
   });
   get('/api/internal/releases/:id/media/:asset',[],async ({p,res})=>{

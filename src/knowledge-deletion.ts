@@ -12,9 +12,10 @@ const affectedFlows=`SELECT flow_id FROM kb_flow_link WHERE knowledge_id=$1
   UNION SELECT v.flow_id FROM review v JOIN kb_revision r ON r.source_id=v.source_id WHERE r.knowledge_id=$1`;
 async function impact(tx:Db,article:{id:string,title:string,revision:number}) {
   const {rows}=await tx.query(`SELECT f.id,f.slug,f.epoch,
-    COALESCE(n.title,(SELECT d.graph->>'title' FROM draft d LEFT JOIN local_admin_generations g ON g.draft_id=d.id
+    COALESCE((SELECT CASE WHEN d.graph->>'customTitle'='true' THEN d.graph->>'title' ELSE COALESCE(n.title,d.graph->>'title') END
+      FROM draft d LEFT JOIN local_admin_generations g ON g.draft_id=d.id
       LEFT JOIN knowledge_imports k ON k.id=d.source_id WHERE d.flow_id=f.id
-      ORDER BY COALESCE(g.created_at,k.created_at) DESC NULLS LAST,d.id DESC LIMIT 1),f.slug) AS title,
+      ORDER BY COALESCE(g.created_at,k.created_at) DESC NULLS LAST,d.id DESC LIMIT 1),n.title,f.slug) AS title,
     (NOT f.disabled AND EXISTS (SELECT FROM flow_release v WHERE v.flow_id=f.id AND v.withdrawn_at IS NULL)) AS published,
     EXISTS (SELECT FROM kb_flow_link l WHERE l.flow_id=f.id AND l.knowledge_id<>$1
       UNION ALL SELECT FROM draft d JOIN kb_revision kr ON kr.source_id=d.source_id

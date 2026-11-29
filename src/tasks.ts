@@ -1,3 +1,4 @@
+import {inheritedTitleJoin} from './flow-title.ts';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { setTimeout as pause } from 'node:timers/promises';
@@ -22,7 +23,7 @@ export async function notifyReviewer(db:Db,job:Parameters<Handler>[0],tenant:str
   const {recipient,reviewId,revision,submitter,returned}=job.payload;
   const {rows}=await db.query(`SELECT r.id,r.submitter,r.reviewers,n.title FROM review r JOIN auth_members m
     ON m.tenant_key=$1 AND m.open_id=$2 AND m.active
-    LEFT JOIN flow_knowledge_name n ON n.flow_id=r.flow_id
+    ${inheritedTitleJoin('r')}
     WHERE r.id=$3 AND r.revision=$4 AND (
       ($5::boolean AND r.state='returned' AND r.submitter=m.open_id AND m.roles && ARRAY['editor','admin'])
       OR (NOT $5::boolean AND r.state='pending' AND r.reviewers ? m.open_id AND m.roles && ARRAY['reviewer','admin'])

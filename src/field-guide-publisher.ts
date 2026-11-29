@@ -1,3 +1,4 @@
+import {inheritedTitleJoin} from './flow-title.ts';
 import {createHash,createPublicKey,generateKeyPairSync,sign} from 'node:crypto';
 import {setTimeout as pause} from 'node:timers/promises';
 import type {Db} from './db.ts';
@@ -72,7 +73,7 @@ export async function syncPublicReleases(db:Db,config:Publisher) {
     const sequence=await seq(tx);
     const rows=(await tx.query(`SELECT f.id AS flow,f.slug,f.active_release_id AS active,r.id,r.withdrawn_at,r.summary,r.graph,n.title AS knowledge_title
       FROM flow_release r JOIN flow f ON r.flow_id=f.id JOIN review v ON v.id=r.review_id
-      LEFT JOIN flow_knowledge_name n ON n.flow_id=f.id
+      ${inheritedTitleJoin('r')}
       WHERE NOT f.disabled AND v.state='published'
         AND (r.direct_link OR jsonb_array_length(COALESCE(r.summary->'seriesCodes','[]'::jsonb))>0)
       ORDER BY f.slug,r.id`)).rows;

@@ -4,11 +4,12 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test,{type TestContext} from 'node:test';
 import {initializeAdminGenerations} from '../src/admin-generations.ts';
-import {articleVersions,editArticleDraft,initializeLibrary,listArticles,readArticleDraft} from '../src/admin-library.ts';
+import {articleVersions,editArticleDraft,initializeLibrary,listArticles,openPublishedEdit,readArticleDraft} from '../src/admin-library.ts';
 import {hasRebuildSource,rebuildArticleVersion} from '../src/admin-rebuild.ts';
 import {openAdminSettings} from '../src/admin-settings.ts';
 import {migrate,type Db} from '../src/db.ts';
-import {one} from '../src/flows.ts';
+import {one,publishDirectly,readable} from '../src/flows.ts';
+import {listSeriesFlows} from '../src/field-guide-series.ts';
 import {initializeKnowledge,listKnowledge,readKnowledge} from '../src/admin-knowledge.ts';
 import {deleteKnowledge,knowledgeDeleteImpact} from '../src/knowledge-deletion.ts';
 import {getImport,listImports,readOriginal,runIntakeJob} from '../src/intake.ts';
@@ -40,6 +41,35 @@ async function fixture(t:TestContext) {
   return {db,settings:openAdminSettings(dir)};
 }
 const knowledge={knowledgeId:'knowledge',knowledgeRevision:1,method:'local'};
+
+test('已发布流程自行命名后，工作台与系列目录沿用编辑标题，其他版本仍可继承知识标题',async t=>{
+  const {db,settings}=await fixture(t);
+  const runs=await initializeAdminGenerations(db,settings);
+  const original=await runs.submit({...knowledge,requestKey:'published-title'},admin,false);
+  const graph={...original.graph,seriesCodes:['K135'],entry:'check',steps:[{
+    id:'check',kind:'stop',actor:'owner',scope:'general',title:'检查',body:'查看显示内容。',actions:[]
+  }]};
+  const initial=await editArticleDraft(db,original.id,{graph,revision:original.revision},admin);
+  const first=await publishDirectly(db,original.id,admin.id,admin.tenant,initial.revision);
+  const working=await openPublishedEdit(db,original.id,admin);
+  await db.tx(tx=>revision(tx,2));
+  const draft=await readArticleDraft(db,working.id,admin.tenant);
+  assert.equal(draft.graph.title,'规则记录 2');
+  const title='手工命名的排障流';
+  const edited=await editArticleDraft(db,working.id,{revision:draft.revision,graph:{...draft.graph,title}},admin);
+  assert.equal((await readArticleDraft(db,working.id)).graph.title,title);
+  assert.equal((await listSeriesFlows(db,'K135','zh')).flows[0].title,'规则记录 2');
+  const second=await publishDirectly(db,working.id,admin.id,admin.tenant,edited.revision);
+  await db.tx(tx=>revision(tx,3));
+  assert.equal((await readable(db,first.releaseId)).summary.title,'规则记录 3');
+  assert.equal((await readable(db,second.releaseId)).summary.title,title);
+  assert.equal((await listSeriesFlows(db,'K135','zh')).flows[0].title,title);
+  assert.deepEqual((await articleVersions(db,original.flow_id)).map(v=>v.title),[title,'规则记录 3']);
+  const next=await openPublishedEdit(db,working.id,admin);
+  const copy=await readArticleDraft(db,next.id);
+  assert.equal(copy.graph.title,title);
+  assert.equal(copy.graph.customTitle,true);
+});
 
 test('真正的全文生成按知识条件选择指令，将提交时的编排版本与实际路径绑定到草稿',async t=>{
   const {db,settings}=await fixture(t);

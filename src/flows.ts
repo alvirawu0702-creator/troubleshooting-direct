@@ -14,6 +14,7 @@ import {syncToolPurchases} from './purchase-sync.ts';
 import {articleLocale,articleTag,serviceHref,serviceState} from '../admin/service-links.js';
 import {readApprovalSettings} from './admin-approval-settings.ts';
 import {linkKnowledgeFlow,lockKnowledgeSource} from './knowledge-generation-source.ts';
+import {inheritedTitleJoin} from './flow-title.ts';
 
 export async function one(db:Db, sql:string, params:any[]) {
   const {rows} = await db.query(sql,params);
@@ -91,7 +92,9 @@ export async function createDraft(db:Db,actor:string,flowId:string,body:any,tena
     await requireRole(tx,tenant,actor,['editor','admin']);
     if(knowledge) await linkKnowledgeFlow(tx,knowledge.id,flowId);
     const {rows:[name]}=await tx.query('SELECT knowledge_id,title FROM flow_knowledge_name WHERE flow_id=$1',[flowId]);
-    if(name) graph={...graph,title:name.title};
+    graph={...graph};
+    if(previousGraph?.customTitle!==true)delete graph.customTitle;
+    if(name && !graph.customTitle)graph.title=name.title;
     const seriesCodes=normalizeSeriesCodes(graph.seriesCodes??flow.series_codes);
     expect(graph.language===undefined || graph.language==='und' || articleTag(graph.language),422,'请选择有效的文章语种');
     graph={...graph,language:articleTag(graph.language) || articleLocale(graph,blocks),seriesCodes};
@@ -99,27 +102,47 @@ export async function createDraft(db:Db,actor:string,flowId:string,body:any,tena
       await tx.query('UPDATE flow SET series_codes=$2 WHERE id=$1',[flowId,JSON.stringify(seriesCodes)]);
     const draft=await one(tx,'INSERT INTO draft(id,flow_id,source_id,owner_id,graph) VALUES($1,$2,$3,$4,$5) RETURNING *',
       [randomUUID(),flowId,source,actor,JSON.stringify({...attributeEdits(graph,previousGraph,actor),service:flow.service_links})]);
-    return name ? {...draft,titleKnowledgeId:name.knowledge_id} : draft;
+    return name && !graph.customTitle ? {...draft,titleKnowledgeId:name.knowledge_id} : draft;
   });
 }
 // Writers and knowledge deletion lock the parent flow before modifying its drafts or reviews.
 async function lockParentFlow(tx:Db,table:'draft'|'review',id:string) {
   await one(tx,`SELECT id FROM flow WHERE id=(SELECT flow_id FROM ${table} WHERE id=$1) FOR UPDATE`,[id]);
 }
+async function requireCurrentEditBase(tx:Db,draft:any,tenant:string) {
+  if(!draft.edit_base_release_id)return;
+  const {rows}=await tx.query(`SELECT 1 FROM flow f JOIN flow_release rel ON rel.id=f.active_release_id
+    JOIN review r ON r.id=rel.review_id WHERE f.id=$1 AND rel.id=$2 AND f.epoch=$3
+    AND NOT f.disabled AND rel.withdrawn_at IS NULL AND r.tenant_key=$4`,
+    [draft.flow_id,draft.edit_base_release_id,draft.edit_base_epoch,tenant]);
+  expect(rows.length,409,'当前发布版本已变化或已禁用，请从当前发布版本重新进入编辑');
+}
 export async function saveDraft(db:Db,id:string,body:any,actor:string,tenant:string) {
   expect(Number.isInteger(body.revision) && body.graph && typeof body.graph==='object' && !Array.isArray(body.graph),422,'需要 revision 和 graph');
   return db.tx(async tx=>{
+    await requireRole(tx,tenant,actor,['editor','admin']);
     await lockParentFlow(tx,'draft',id);
     const d=await one(tx,`SELECT d.*,f.service_links,n.knowledge_id AS "titleKnowledgeId",n.title AS knowledge_title
       FROM draft d JOIN flow f ON f.id=d.flow_id LEFT JOIN flow_knowledge_name n ON n.flow_id=d.flow_id
       WHERE d.id=$1 FOR UPDATE OF d`,[id]);
     expect(d.state==='editing' && d.revision===body.revision,409,'修订号或草稿状态已变化，请重新载入');
+    await requireCurrentEditBase(tx,d,tenant);
     const graph=attributeEdits(body.graph,d.graph,actor);
-    if(d.titleKnowledgeId) graph.title=d.knowledge_title;
+    // Older API clients send only the edited title. A submitted name already
+    // present on the snapshot or the knowledge article still counts as inherited.
+    const renamed = graph.customTitle===true || (graph.customTitle===undefined &&
+      graph.title!==undefined && graph.title!==d.graph.title && graph.title!==d.knowledge_title);
+    if(d.graph.customTitle===true || (d.edit_base_release_id && renamed)) {
+      graph.customTitle=true;
+      graph.title=nonempty(graph.title,'标题').trim();
+    } else {
+      delete graph.customTitle;
+      if(d.titleKnowledgeId)graph.title=d.knowledge_title;
+    }
     expect(graph.language===undefined || graph.language==='und' || articleTag(graph.language),422,'请选择有效的文章语种');
     graph.language=articleTag(graph.language ?? d.graph.language) || articleLocale(graph,await readBlocks(tx,d.source_id));
     graph.seriesCodes=normalizeSeriesCodes(graph.seriesCodes??d.graph.seriesCodes);
-    if(JSON.stringify(graph.seriesCodes)!==JSON.stringify(d.graph.seriesCodes??[]))
+    if(!d.edit_base_release_id && JSON.stringify(graph.seriesCodes)!==JSON.stringify(d.graph.seriesCodes??[]))
       await tx.query('UPDATE flow SET series_codes=$2 WHERE id=$1',[d.flow_id,JSON.stringify(graph.seriesCodes)]);
     if (Array.isArray(d.graph.steps) && Array.isArray(graph.steps)) {
       const kept=new Set(graph.steps.map((s:any)=>s?.id));
@@ -129,12 +152,11 @@ export async function saveDraft(db:Db,id:string,body:any,actor:string,tenant:str
       syncToolPurchases(d.graph.steps,graph.steps);
     }
     graph.service=d.service_links;
-    await requireRole(tx,tenant,actor,['editor','admin']);
     delete graph.pathWarnings;
     if(Array.isArray(d.graph.pathWarnings)) refreshDraftPathWarnings(graph,d.graph.pathWarnings);
     const result=await one(tx,'UPDATE draft SET graph=$2,revision=revision+1 WHERE id=$1 RETURNING *',[id,JSON.stringify(graph)]);
     await audit(tx,actor,'save-draft',id,{revision:result.revision});
-    return d.titleKnowledgeId ? {...result,titleKnowledgeId:d.titleKnowledgeId} : result;
+    return d.titleKnowledgeId && !graph.customTitle ? {...result,titleKnowledgeId:d.titleKnowledgeId} : result;
   });
 }
 export function requirePlayableGraph(graph:FlowGraph) {
@@ -146,7 +168,7 @@ async function lockDraftForPublication(tx:Db,id:string,actor:string,tenant:strin
   await requireRole(tx,tenant,actor,['editor','admin']);
   await lockParentFlow(tx,'draft',id);
   return one(tx,`SELECT d.*,f.epoch,f.service_links,n.title AS knowledge_title FROM draft d JOIN flow f ON f.id=d.flow_id
-    LEFT JOIN flow_knowledge_name n ON n.flow_id=f.id WHERE d.id=$1 FOR UPDATE OF d`,[id]);
+    ${inheritedTitleJoin('d')} WHERE d.id=$1 FOR UPDATE OF d`,[id]);
 }
 async function frozenGraph(tx:Db,draft:any,tenant:string,presentInstructions?:PresentInstructions) {
   const instructions=presentInstructions ? await presentInstructions(tx,draft,tenant) : draft.graph;
@@ -166,6 +188,7 @@ export async function publishDirectly(db:Db,id:string,actor:string,tenant:string
       if(rows.length)return rows[0];
     }
     expect(d.state==='editing' && d.revision===revision,409,'草稿已变更或冻结，请刷新后再发布');
+    await requireCurrentEditBase(tx,d,tenant);
     const graph=await frozenGraph(tx,d,tenant,presentInstructions);
     const snapshot=await one(tx,`INSERT INTO review
       (id,draft_id,flow_id,revision,source_id,graph,reviewers,submitter,expected_epoch,tenant_key,publication_mode,state)
@@ -203,6 +226,7 @@ export async function submit(db:Db,id:string,actor:string,body:any,tenant:string
       if(prior.rows.length)return prior.rows[0];
     }
     expect(d.state==='editing' && d.revision===body.revision,409,'草稿已变更或冻结');
+    await requireCurrentEditBase(tx,d,tenant);
     const graph=await frozenGraph(tx,d,tenant,presentInstructions);
     for (const reviewer of reviewers) {
       const {rows}=await tx.query("SELECT open_id FROM auth_members WHERE tenant_key=$1 AND open_id=$2 AND active AND roles && ARRAY['reviewer','admin']::text[] FOR SHARE",[tenant,reviewer]);
@@ -301,16 +325,19 @@ async function activateSnapshot(tx:Db,r:any) {
     const article=await reviewArticleGraph(tx,r.graph,r.source_id);
     const summary=publicSummary(article);
     const graph=engineerView(article);
-    const flow=await one(tx,'SELECT * FROM flow WHERE id=$1 FOR UPDATE',[r.flow_id]);
+    const flow=await one(tx,`SELECT f.*,d.edit_base_release_id FROM flow f JOIN draft d ON d.flow_id=f.id
+      WHERE f.id=$1 AND d.id=$2 FOR UPDATE OF f`,[r.flow_id,r.draft_id]);
     const direct=r.publication_mode==='direct';
-    expect(!direct || !flow.disabled,409,'此排障流已禁用，请先在资料库中启用后再发布');
+    expect(!(direct || flow.edit_base_release_id) || !flow.disabled,409,'此排障流已禁用，请先在资料库中启用后再发布');
     expect(flow.epoch===r.expected_epoch,409,direct?'活动版本已变化，请刷新后再发布':'活动版本已变化，需要重新送审');
     const rid=randomUUID();
     await tx.query('INSERT INTO flow_release(id,flow_id,review_id,previous_id,summary,graph,summary_hash,graph_hash,direct_link) VALUES($1,$2,$3,$4,$5,$6,$7,$8,true)',
       [rid,flow.id,id,flow.active_release_id,JSON.stringify(summary),JSON.stringify(graph),digest(summary),digest(graph)]);
     const stored=await one(tx,'SELECT summary,graph,graph_hash,summary_hash FROM flow_release WHERE id=$1',[rid]);
     expect(digest(stored.graph)===stored.graph_hash && digest(stored.summary)===stored.summary_hash,503,'发布快照回读校验失败');
-    await tx.query('UPDATE flow SET active_release_id=$2,epoch=epoch+1 WHERE id=$1',[flow.id,rid]);
+    await tx.query(`UPDATE flow SET active_release_id=$2,epoch=epoch+1,
+      series_codes=COALESCE($3::jsonb,series_codes) WHERE id=$1`,
+      [flow.id,rid,flow.edit_base_release_id ? JSON.stringify(summary.seriesCodes??[]) : null]);
     await tx.query("UPDATE review SET state='published' WHERE id=$1",[id]);
     await tx.query("UPDATE draft SET state='published' WHERE id=$1",[r.draft_id]);
     await audit(tx,direct?r.submitter:'worker','publish',rid,{reviewId:id,previous:flow.active_release_id,publicationMode:r.publication_mode});
@@ -353,7 +380,7 @@ export async function changeRelease(db:Db,actor:string,flowId:string,action:'wit
 export async function readable(db:Db,id:string,lock=false) {
   if(lock)await one(db,'SELECT id FROM flow WHERE id=(SELECT flow_id FROM flow_release WHERE id=$1) FOR SHARE',[id]);
   const {knowledge_title,...r}=await one(db,`SELECT r.*,f.service_links,n.title AS knowledge_title
-    FROM flow_release r JOIN flow f ON f.id=r.flow_id LEFT JOIN flow_knowledge_name n ON n.flow_id=f.id
+    FROM flow_release r JOIN flow f ON f.id=r.flow_id ${inheritedTitleJoin('r')}
     WHERE r.id=$1 AND NOT f.disabled`,[id]);
   if (r.withdrawn_at) throw new HttpError(410,'此版本已撤回，请停止自助排障并联系售后',{service:r.service_links});
   if(knowledge_title!=null) {

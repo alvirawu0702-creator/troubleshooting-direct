@@ -109,13 +109,30 @@ function entry(label,control) {
   return wrap;
 }
 
-export function publicationButtons(session,submit,compact=false) {
+export function publicationButtons(session,submit,compact=false,updating=false) {
   const review=button('技术审核发布',()=>submit('review'),compact?'row-link flow-submit':'secondary');
   review.disabled=session.mode!=='feishu';
   review.title=review.disabled?'连接企业飞书后可使用技术审核发布':'发送给飞书审批人，通过后自动发布';
-  const direct=button('直接发布',()=>submit('direct'),compact?'row-link flow-submit':'primary');
+  const direct=button(updating?'发布更新':'直接发布',()=>submit('direct'),compact?'row-link flow-submit':'primary');
   direct.title='立即发布当前版本';
   return [review,direct];
+}
+export function editPublishedButton(api,draftId,status,cls='primary') {
+  const edit=button('编辑已发布流程',async()=>{
+    if(edit.disabled)return;
+    const origin=location.hash;
+    edit.disabled=true;edit.setAttribute('aria-busy','true');edit.textContent='正在打开草稿…';
+    status.textContent='';status.classList.remove('error');
+    try {
+      const working=await api('/drafts/'+encodeURIComponent(draftId)+'/edit-published','POST',{});
+      if(edit.isConnected && location.hash===origin) location.hash='#draft/'+encodeURIComponent(working.id);
+    } catch(error) {
+      showError(status,error);
+      if(error.status===409) status.append(' ',link('返回排障流资料库','#flows','row-link'));
+    }
+    finally {edit.disabled=false;edit.removeAttribute('aria-busy');edit.textContent='编辑已发布流程';}
+  },cls);
+  return edit;
 }
 export async function publishDraft(api,draftId,revision,mode) {
   const path=mode==='direct'?'publish':'reviews';
@@ -126,7 +143,8 @@ export async function publishDraft(api,draftId,revision,mode) {
 export function renderSubmission(host,{api,draft,session,reviewFields,getDraft,saveChanges,lock}) {
   const bar=el('div',undefined,'submission-bar');
   const info=el('div');
-  info.append(el('h2','发布排障流'));
+  const updating=draft.state==='editing' && Boolean(draft.editBaseReleaseId);
+  info.append(el('h2',updating?'发布排障流更新':'发布排障流'));
   const actions=el('div',undefined,'action-row');
   bar.append(info,actions);
   const status=feedback();
@@ -134,13 +152,19 @@ export function renderSubmission(host,{api,draft,session,reviewFields,getDraft,s
   if(reviewFields) host.append(reviewFields);
   if (draft.reviewId) actions.append(link(draft.state==='published'?'查看发布结果':'查看最近一次审批',reviewUrl(draft.reviewId)));
   if (draft.state!=='editing' || !session.canEdit) return;
+  if (draft.editBaseReleaseId && draft.editBaseCurrent===false) {
+    info.append(el('p','此草稿对应的发布版本已变更。','hint'));
+    if(draft.activePublishedDraftId) actions.append(link('打开当前发布版本','#draft/'+encodeURIComponent(draft.activePublishedDraftId),'secondary'));
+    else actions.append(link('返回排障流资料库','#flows','secondary'));
+    return;
+  }
   if (draft.disabled) {
     info.append(el('p','流程已禁用。请先在资料库启用，再发布此版本。','hint'));
     return;
   }
-  info.append(el('p',session.mode==='feishu'?'直接发布立即生效。技术审核发布将在飞书审批通过后生效。':'可直接发布。连接企业飞书后也可提交技术审核。','hint'));
+  info.append(el('p',updating?'保存后可继续编辑草稿。发布更新后，网站会同步此版本。':session.mode==='feishu'?'直接发布立即生效。技术审核发布将在飞书审批通过后生效。':'可直接发布。连接企业飞书后也可提交技术审核。','hint'));
   if (session.mode!=='feishu' && session.canManage) actions.append(link('配置飞书连接','#settings/feishu','secondary'));
-  actions.append(...publicationButtons(session,submit));
+  actions.append(...publicationButtons(session,submit,false,updating));
   async function submit(mode) {
     if (actions.inert) return;
     actions.inert=true;actions.setAttribute('aria-busy','true');lock(true);
@@ -422,12 +446,15 @@ export function renderReview(host,initialReview,{api,session}) {
   heading.id='review-article-title';heading.lang=locale;
   sheet.setAttribute('aria-labelledby',heading.id);
   const actions=el('div',undefined,'view-toolbar review-toolbar');
+  const editStatus=feedback();
+  const edit=editPublishedButton(api,review.draft_id,editStatus);
   header.append(heading,actions);
   header.append(el('p','文章语种 · '+(serviceTools?.articleLanguageLabel?.(locale) || locale),'hint'));
   if (graph.description) {
     const description=el('p',graph.description,'review-description');
     description.lang=locale;header.append(description);
   }
+  header.append(editStatus);
   const owner=ownerView(api,path,session.stepBodies,{...graph,language:locale});
   const controller=new AbortController();
   let timer,dialog;
@@ -461,6 +488,7 @@ export function renderReview(host,initialReview,{api,session}) {
           const status=el('span',siteLabels[review.siteState],'hint');
           status.setAttribute('role','status');actions.append(status);
         }
+        if(session.canEdit && review.canEditPublished) actions.append(edit);
       }
     }
   }

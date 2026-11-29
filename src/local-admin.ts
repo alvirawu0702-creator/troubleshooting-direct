@@ -1,3 +1,4 @@
+import {inheritedTitleJoin} from './flow-title.ts';
 import {createHash} from 'node:crypto';
 import {createServer, type IncomingMessage, type ServerResponse} from 'node:http';
 import {mkdir, readFile, readdir, realpath} from 'node:fs/promises';
@@ -17,7 +18,7 @@ import {hasRebuildSource,presentDraftInstructions,rebuildArticleVersion} from '.
 import {createImport, getImport, prepareImportForGeneration, runIntakeJob} from './intake.ts';
 import {initializeAdminGenerations} from './admin-generations.ts';
 import {handleAdminKnowledge,initializeKnowledge} from './admin-knowledge.ts';
-import {articleVersions, editArticleDraft, initializeLibrary, listArticles, readArticleDraft, type Editor} from './admin-library.ts';
+import {articleVersions, editArticleDraft, initializeLibrary, listArticles, openPublishedEdit, readArticleDraft, type Editor} from './admin-library.ts';
 import {readSystemServiceLinks,saveSystemServiceLinks} from './admin-service-links.ts';
 import {setArticleVisibility} from './admin-visibility.ts';
 import {createAdminIdentity} from './admin-identity.ts';
@@ -247,10 +248,10 @@ async function serve(req:IncomingMessage,res:ServerResponse) {
     if(versions) return send(res,await articleVersions(db,versions[1]));
     if(path==='/admin/api/drafts') return send(res,(await db.query(`SELECT d.id,COALESCE(n.title,d.graph->>'title') AS title,d.revision,d.source_id,d.state,g.method,g.created_at
       FROM draft d JOIN local_admin_generations g ON d.id=g.draft_id
-      LEFT JOIN flow_knowledge_name n ON n.flow_id=d.flow_id ORDER BY g.created_at DESC`)).rows);
+      ${inheritedTitleJoin('d')} ORDER BY g.created_at DESC`)).rows);
     if(oldServiceRoute) throw new HttpError(410,'默认地址已移至系统设置的外部系统跳转配置，请刷新后台');
     if(draft) {
-      const saved=await readArticleDraft(db,draft[1]);
+      const saved=await readArticleDraft(db,draft[1],reader.tenant);
       const [graph,canRebuild]=await Promise.all([presentDraftInstructions(db,saved,reader.tenant),hasRebuildSource(db,draft[1],reader.tenant)]);
       return send(res,{...saved,graph:await reviewArticleGraph(db,graph,saved.source_id),canRebuild});
     }
@@ -275,6 +276,8 @@ async function serve(req:IncomingMessage,res:ServerResponse) {
       return send(res,await saveApprovalSettings(db,editor,body));
     }
     if(catalog) return send(res,await approveSourceMedia(db,catalog[1],body,editor));
+    const publishedEdit=/^\/admin\/api\/drafts\/([a-f0-9-]{36})\/edit-published$/.exec(path);
+    if(publishedEdit) return send(res,await openPublishedEdit(db,publishedEdit[1],editor));
     const rebuild=/^\/admin\/api\/drafts\/([a-f0-9-]{36})\/rebuild$/.exec(path);
     if(rebuild) return send(res,await rebuildArticleVersion(db,rebuild[1],body.requestKey,editor));
     if(prepare){

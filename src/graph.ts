@@ -48,6 +48,7 @@ export interface Step {
   actions: Action[];
 }
 export interface FlowGraph {
+  customTitle?: boolean;
   language?: string;
   readerService?: {stop:string; ticket:string; store:string; purchase:string; riskTitle?:string; riskBody?:string};
   seriesCodes?: string[];
@@ -318,7 +319,7 @@ export function engineerView(g: FlowGraph): FlowGraph {
   const evidence = (e?: Evidence): Evidence | undefined => !evidenceOK(e) || !e ? undefined
     : "blockId" in e ? {blockId:e.blockId, quote:e.quote} : {editor:e.editor, note:e.note};
   return {
-    ...publicSummary(g), entry:g.entry,
+      ...publicSummary(g), ...(g.customTitle===true && {customTitle:true}), entry:g.entry,
     steps:g.steps.map(s => {
       const shown=visibleMediaFields(s.media ?? [],s.supplements ?? []);
       return {

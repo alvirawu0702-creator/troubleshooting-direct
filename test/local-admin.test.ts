@@ -165,4 +165,15 @@ test('本地后台按原文生成、保存和重开草稿，重复生成去重�
   assert.ok(migratedDraft.titleKnowledgeId);
   assert.equal(migratedDraft.graph.title,source.title);
   assert.equal((await request('drafts/'+second.id,undefined,'GET')).graph.title,secondSource.title);
+  const playable={...migratedDraft.graph,entry:'check',steps:[{
+    id:'check',kind:'stop',actor:'owner',scope:'general',title:'检查',body:'查看指示灯。',actions:[]
+  }]};
+  const ready=await request('drafts/'+draft.id,{revision:migratedDraft.revision,graph:playable},'PATCH');
+  const result=await request('drafts/'+draft.id+'/publish',{revision:ready.revision});
+  assert.equal((await request('reviews/'+result.id,undefined,'GET')).canEditPublished,true);
+  const [update,repeated]=await Promise.all([1,2].map(()=>request('drafts/'+draft.id+'/edit-published',{})));
+  assert.deepEqual(update,repeated);
+  const editing=await request('drafts/'+update.id,undefined,'GET');
+  assert.equal(editing.editBaseReleaseId,result.releaseId);
+  assert.equal(editing.graph.steps[0].title,'检查');
 });

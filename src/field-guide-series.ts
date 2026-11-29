@@ -1,3 +1,4 @@
+import {inheritedTitleJoin} from './flow-title.ts';
 import {readFileSync} from 'node:fs';
 import type {Queryable} from './db.ts';
 import {expect} from './errors.ts';
@@ -29,7 +30,7 @@ export async function listSeriesFlows(db:Queryable,code:string,language='en') {
     r.summary->>'description' AS description,r.summary->>'language' AS language,r.graph->>'language' AS "graphLanguage",
     CASE WHEN r.summary->>'language' ~ '^[a-z]{2}$' OR r.graph->>'language' ~ '^[a-z]{2}$' THEN NULL ELSE r.graph END AS graph
     FROM flow f JOIN flow_release r ON r.id=f.active_release_id AND r.flow_id=f.id
-    LEFT JOIN flow_knowledge_name n ON n.flow_id=f.id
+    ${inheritedTitleJoin('r')}
     WHERE NOT f.disabled AND r.withdrawn_at IS NULL AND (r.summary->'seriesCodes') @> $1::jsonb
     ORDER BY title,f.slug`,[JSON.stringify([seriesCode])]);
   const flows=rows.filter(row=>releaseLanguage(row,row.graph || {language:row.graphLanguage})===language)

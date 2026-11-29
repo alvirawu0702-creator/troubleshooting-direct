@@ -18,6 +18,9 @@
 .de-link {border:0;background:transparent;color:var(--accent-ink);padding-inline:0;font-size:13px}
 .de-link:hover {text-decoration:underline}
 .de-settings-bar {padding:6px 14px;background:var(--canvas);border-top:1px solid var(--line)}
+.de-settings-bar .de-title-edit {display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.de-title-edit span {flex:none}
+.de-title-edit input {flex:1;min-width:0}
 .de-description {display:flex;align-items:baseline;gap:10px;min-width:0;font-size:13px}
 .de-description>span {flex:none;font-weight:650}
 .de-description-input {flex:1;min-width:0;min-height:64px;height:64px;max-height:max(64px,25dvh);padding:8px 10px;resize:vertical;border:1px solid #bfbfc5;border-radius:6px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;line-height:1.6}

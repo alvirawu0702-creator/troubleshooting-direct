@@ -1,4 +1,5 @@
 import {createFlowCanvas,footerActions} from './flow-canvas.js';
+import {editPublishedButton} from './review.js';
 const serviceTools=await import('./service-links.js').catch(()=>null);
 
 const style = document.createElement('link');
@@ -42,7 +43,9 @@ export function renderEditor(container, initial, onSave, editorOptions={}) {
   let selected = graph.steps.find(s => s.id === graph.entry)?.id || graph.steps[0]?.id;
   let dirty = false;
   let busy = false;
-  const editable = !draft.state || draft.state === 'editing';
+  const stale = draft.state==='editing' && draft.editBaseReleaseId && draft.editBaseCurrent===false;
+  const editable = editorOptions.canEdit!==false && !stale && (!draft.state || draft.state === 'editing');
+  const editingPublished = editable && Boolean(draft.editBaseReleaseId);
   const serviceDestinations=editorOptions.serviceDestinations===true;
   let frame = 0;
   const mediaModule=editorOptions.businessRules?import('./step-media.js'):null;
@@ -52,6 +55,8 @@ export function renderEditor(container, initial, onSave, editorOptions={}) {
   const top = text('div','','de-top');
   const title = text('h1',graph.title);
   const meta = text('span','','de-meta');
+  const status = text('p','','de-status');
+  status.setAttribute('role','status');
   const save = button('保存修改', persist, 'de-save');
   const back=text('a','返回','de-button de-back');
   back.href='#flows';back.setAttribute('aria-label','返回排障流资料库');
@@ -74,29 +79,13 @@ export function renderEditor(container, initial, onSave, editorOptions={}) {
     change();draw();canvas.focusStep(step.id);
     detail.querySelector('input')?.focus({preventScroll:true});
   });
-  if(draft.flow_id) {
-    if(draft.knowledgeId) {
-      let label='来源知识'+(draft.knowledgeRevision?' · V'+draft.knowledgeRevision:'');
-      if(draft.latestKnowledgeRevision>draft.knowledgeRevision) label+='（最新 V'+draft.latestKnowledgeRevision+'）';
-      const origin=text('a',label,'de-button');
-      origin.href='#knowledge/'+encodeURIComponent(draft.knowledgeId)+(draft.knowledgeRevision?'/v'+draft.knowledgeRevision:'');
-      tools.append(origin);
-    }
-    const disabled=draft.knowledgeStatus==='disabled';
-    const version=text(disabled?'button':'a','生成新版本','de-button');
-    version.id='new-version';
-    if(disabled){version.disabled=true;version.title='来源知识已禁用，启用后可重新生成';}
-    else version.href='#new/'+encodeURIComponent(draft.flow_id);
-    tools.append(version);
-  }
   tools.append(exportGraph);
   const seriesButton=button('适用系列',openSeries);
   seriesButton.setAttribute('aria-haspopup','dialog');
   if(editorOptions.seriesCatalog?.length) tools.append(seriesButton);
-  tools.append(addStep,save);
+  if(editable) tools.append(addStep,save);
+  if(editorOptions.canEdit && draft.canEditPublished) tools.append(editPublishedButton(editorOptions.api,draft.id,status,'de-save'));
   top.append(info,tools);
-  const status = text('p','','de-status');
-  status.setAttribute('role','status');
   const workspace = text('div','','de-workspace');
   try {workspace.classList.toggle('de-wide',localStorage.getItem(inspectorWidthKey)==='wide');} catch {}
   const canvasHost = text('section','','de-canvas-host');
@@ -112,6 +101,19 @@ export function renderEditor(container, initial, onSave, editorOptions={}) {
   settings.className='de-settings';
   workspace.append(canvasHost, detail);
   const bar = text('div','','de-settings-bar');
+  let titleInput;
+  if(editingPublished) {
+    const titleField=field('流程标题',graph.title,value=>{
+      graph.title=value;
+      if(draft.graph.customTitle || value.trim()!==draft.graph.title.trim()) graph.customTitle=true;
+      else delete graph.customTitle;
+      title.textContent=value;title.title=value;change();
+    });
+    titleField.classList.add('de-title-edit');
+    titleInput=titleField.querySelector('input');
+    titleInput.maxLength=200;
+    bar.append(titleField);
+  }
   const description=text('label','','de-description');
   const descriptionField=text('textarea','','de-description-input');
   descriptionField.rows=2;
@@ -150,7 +152,9 @@ export function renderEditor(container, initial, onSave, editorOptions={}) {
   function sync() {
     title.textContent=graph.title;
     title.title=graph.title;
-    meta.textContent = (editable?'草稿':'已冻结')+' · 修订 '+draft.revision+' · '+graph.steps.length+' 步';
+    const label=editingPublished?'更新草稿':stale?'更新已过期':draft.state==='published'?'已发布':editable?'草稿':'只读';
+    meta.textContent = label+' · 修订 '+draft.revision+' · '+graph.steps.length+' 步';
+    if(titleInput) titleInput.disabled=busy;
     description.inert=busy;
     languageSelect.disabled=busy || !editable;
     seriesButton.disabled=busy;
@@ -260,16 +264,14 @@ export function renderEditor(container, initial, onSave, editorOptions={}) {
     settings.replaceChildren(summary);
     const box = text('div','','de-form');
     const update = key => v => { graph[key]=v; change(); };
-    if(draft.titleKnowledgeId) {
+    if(!titleInput && draft.titleKnowledgeId && !graph.customTitle) {
       const nameBox=text('div','','de-field');
       const nameLabel=text('label','流程名称（随知识标题更新）');
       const name=document.createElement('input');
       name.id='de-knowledge-title';nameLabel.htmlFor=name.id;
       name.value=graph.title;name.readOnly=true;
-      const source=text('a','前往知识详情','row-link action-end');
-      source.href='#knowledge/'+encodeURIComponent(draft.titleKnowledgeId);
-      nameBox.append(nameLabel,name,source);box.append(nameBox);
-    } else {
+      nameBox.append(nameLabel,name);box.append(nameBox);
+    } else if(!titleInput) {
       box.append(field('流程名称',graph.title,v=>{graph.title=v;title.textContent=v;title.title=v;change();}));
     }
     box.append(field('适用范围',graph.applicability,update('applicability')),
@@ -600,19 +602,25 @@ export function renderEditor(container, initial, onSave, editorOptions={}) {
     }
     busy=true;sync();workspace.inert=true;settings.inert=true;
     try {
-      draft=await onSave(structuredClone(graph));
+      const changes=structuredClone(graph);
+      if(editingPublished) changes.customTitle=graph.customTitle===true;
+      draft=await onSave(changes);
       graph=structuredClone(draft.graph);dirty=false;
+      if(titleInput) titleInput.value=graph.title;
       descriptionField.value=graph.description || '';
       status.textContent='修改已保存';
       draw();
-    } catch(e) { status.textContent=e.message || '保存失败，请稍后重试'; }
+    } catch(e) {
+      status.textContent=e.message || '保存失败，请稍后重试';
+      if(e.status===409) status.append('。可先导出当前修改，再刷新核对最新版本。');
+    }
     finally {busy=false;workspace.inert=false;settings.inert=false;sync();}
   }
   draw();
   return {reviewFields:settings,isDirty:()=>dirty,updateKnowledgeTitle(value) {
-    if(!draft.titleKnowledgeId || !value || value===graph.title)return;
+    if(!draft.titleKnowledgeId || graph.customTitle || !value || value===graph.title)return;
     graph.title=value;draft.graph.title=value;
-    const input=settings.querySelector('#de-knowledge-title');
+    const input=titleInput || settings.querySelector('#de-knowledge-title');
     if(input)input.value=value;
     sync();
   },async saveChanges() {

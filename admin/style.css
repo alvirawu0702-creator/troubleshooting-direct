@@ -443,6 +443,8 @@ body:has(#review-view:not([hidden])) .topbar {display:none}
 .review-header h1 {font-size:clamp(23px,2.35vw,34px);line-height:1.25;letter-spacing:-.025em;text-wrap:balance}
 .review-toolbar {justify-self:end;max-width:100%;margin:0}
 .review-toolbar .primary {min-width:76px}
+.review-header>.feedback {grid-column:1/-1}
+.review-header>.feedback:empty {display:none}
 .review-description {grid-column:1/-1;max-width:74ch;font-size:15px;line-height:1.65;color:var(--muted);white-space:pre-line}
 .review-state {display:inline-flex;align-items:center;border-radius:5px;padding:4px 9px;background:var(--canvas);font-size:13px;color:var(--muted)}
 .review-state[data-state=published],.review-state[data-state=approved] {background:#e9f5ed;color:#28563a}
@@ -485,6 +487,10 @@ body:has(#review-view:not([hidden])) .topbar {display:none}
 .review-decision textarea {resize:vertical}
 .review-decision .feedback {white-space:pre-line}
 .decision-footer {padding-top:16px;margin-top:16px;border-top:1px solid var(--line)}
+@media (max-width:720px) {
+  .review-header {grid-template-columns:minmax(0,1fr)}
+  .review-toolbar {justify-self:start;justify-content:flex-start}
+}
 @media (max-width:600px) {
   .workspace:has(#review-view:not([hidden])) {padding:0}
   .review-navigation {margin:0;padding:10px 20px}

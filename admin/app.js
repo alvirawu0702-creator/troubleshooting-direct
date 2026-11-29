@@ -296,7 +296,7 @@ function dateText(value) {
   return new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(date);
 }
 function methodName(value) {
-  return ({local:'本地规则',ai:'AI 生成',manual:'手工编辑',legacy:'历史草稿',glm:'GLM 生成',rebuild:'按新版规则另存'})[value] || value || '—';
+  return ({local:'本地规则',ai:'AI 生成',manual:'手工编辑',legacy:'历史草稿',glm:'GLM 生成',rebuild:'按新版规则另存','edit-published':'发布后编辑'})[value] || value || '—';
 }
 async function showWorkflow(request) {
   const content = byId('workflow-content');
@@ -383,15 +383,20 @@ function renderList(result) {
     row.insertCell().append(node('span',methodName(flow.method),flow.method === 'ai' ? 'pill pill-ai' : 'pill'));
     row.insertCell().textContent = (flow.versions || 1)+' 个版本';
     const hasVisibility = Number.isSafeInteger(flow.visibilityRevision);
-    const status=publicationLabels.get(flow.publicationStatus) || '—';
+    const editingUpdate=flow.state==='editing' && Boolean(flow.editBaseReleaseId);
+    const staleUpdate=editingUpdate && flow.editBaseCurrent===false;
+    let status=publicationLabels.get(flow.publicationStatus) || '—';
+    if(editingUpdate && flow.publicationStatus==='published') status+=staleUpdate?' · 更新草稿已过期':' · 有更新草稿';
     row.insertCell().append(node('span',status,'pill'+(flow.publicationStatus==='published'?' pill-published':'')));
     row.insertCell().append(node('span',dateText(flow.updatedAt),'date-label'));
     const actions = node('div',undefined,'flow-row-actions');
     if(hasVisibility && session.canManage) actions.append(flowVisibilityAction(flow));
     if(flow.reviewId && (flow.state==='review' || flow.state==='approved')) actions.append(anchor('查看审核','#review/'+encodeURIComponent(flow.reviewId),'row-link'));
     if(flow.reviewId && flow.state==='published') actions.append(anchor('查看发布结果','#review/'+encodeURIComponent(flow.reviewId),'row-link'));
-    actions.append(anchor(flow.state==='editing'?'继续编辑':'查看版本',route,'row-link'));
-    if(!flow.disabled && flow.state==='editing' && session.canEdit) {
+    const editableVersion=flow.state==='editing' && !staleUpdate;
+    if(staleUpdate && flow.activePublishedDraftId) actions.append(anchor('打开当前发布版本','#draft/'+encodeURIComponent(flow.activePublishedDraftId),'row-link'));
+    actions.append(anchor(staleUpdate?'查看过期草稿':editableVersion?'继续编辑':'查看版本',route,'row-link'));
+    if(!flow.disabled && editableVersion && session.canEdit) {
       actions.append(...publicationButtons(session,mode=>working(async()=>{
         say('global-status',mode==='direct'?'正在发布…':'正在提交技术审核…');
         try {await publishDraft(api,flow.draftId,flow.revision,mode);}
@@ -399,7 +404,7 @@ function renderList(result) {
           if(error.status===409) await refreshLibrary();
           throw error;
         }
-      },'global-status'),true));
+      },'global-status'),true,editingUpdate));
     }
     row.insertCell().append(actions);
   }
@@ -602,7 +607,7 @@ function openDraft(draft) {
       activeDraft = saved;
       return saved;
     } finally {savingDraft = false;}
-  },{businessRules:session?.businessRules===true,stepButtons:session?.stepButtons===true,stepBodies:session?.stepBodies===true,
+  },{canEdit:session?.canEdit===true,businessRules:session?.businessRules===true,stepButtons:session?.stepButtons===true,stepBodies:session?.stepBodies===true,
     serviceDestinations:session?.serviceDestinations===true,seriesCatalog:session?.seriesCatalog,api});
   renderSubmission(byId('draft-review'), {api,draft,session,reviewFields:editor.reviewFields,getDraft:()=>activeDraft,saveChanges:()=>editor.saveChanges(),
     lock:locked=>{busy=locked;container.inert=locked;editor.reviewFields.inert=locked;}});
