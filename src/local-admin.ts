@@ -25,7 +25,7 @@ import {openAdminSettings} from './admin-settings.ts';
 import {requireRole} from './auth.ts';
 import {api} from './api.ts';
 import {seriesCatalog} from './field-guide-series.ts';
-import {pollFieldGuide,publishStatus} from './field-guide-publisher.ts';
+import {initializeHostedPublisher,pollFieldGuide,publishStatus} from './field-guide-publisher.ts';
 import {listSourceMedia,draftMedia,approveSourceMedia} from './admin-source-media.ts';
 import {jobHandler,poll} from './tasks.ts';
 
@@ -45,6 +45,7 @@ const directory=resolve((hosted?volume:process.env.LOCAL_ADMIN_DATA_DIR) || '.da
 process.env.OBJECT_DIR=resolve(directory,'objects');
 if(!hosted)delete process.env.S3_BUCKET;
 let settings:ReturnType<typeof openAdminSettings>;
+let publicPairing:ReturnType<typeof initializeHostedPublisher>;
 let identity:Awaited<ReturnType<typeof createAdminIdentity>>;
 let generations:Awaited<ReturnType<typeof initializeAdminGenerations>>;
 const reviewStop=new AbortController();
@@ -120,6 +121,7 @@ async function initialize() {
   const db=await workspaceDb();
   await migrate(db);
   settings=openAdminSettings(directory);
+  if(hosted)publicPairing=initializeHostedPublisher(settings,process.env.FIELD_GUIDE_SITE_ORIGIN);
   identity=await createAdminIdentity(db,{localOrigin,publicOrigin:hosted?origin:undefined,directory});
   await initializeLibrary(db);
   await initializeKnowledge(db);
@@ -161,6 +163,10 @@ async function serve(req:IncomingMessage,res:ServerResponse) {
   identity.checkHost(req);
   const url=new URL(req.url || '/',origin);
   const path=url.pathname;
+  if(req.method==='GET' && path==='/.well-known/field-guide-publisher.json') {
+    if(!publicPairing)throw new HttpError(404,'未配置网站发布配对');
+    return send(res,publicPairing);
+  }
   if(path==='/admin/feishu/card-callback') return handleFeishuReviewCallback(db,identity.notificationConfig(),req,res);
   if(path.startsWith('/api/public/') || (hosted && (path.startsWith('/api/') || path==='/health'))) {
     const cfg=hosted?identity.notificationConfig():undefined;

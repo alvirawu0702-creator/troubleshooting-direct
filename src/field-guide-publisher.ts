@@ -1,4 +1,4 @@
-import {createHash,sign} from 'node:crypto';
+import {createHash,createPublicKey,generateKeyPairSync,sign} from 'node:crypto';
 import {setTimeout as pause} from 'node:timers/promises';
 import type {Db} from './db.ts';
 import type {AdminSettings} from './admin-settings.ts';
@@ -10,6 +10,22 @@ import {getBodyLayout} from '../admin/body-layout.js';
 import {articleLocale,articleServiceText} from '../admin/service-links.js';
 
 export type Publisher={origin:string;privateKey:string};
+export function initializeHostedPublisher(settings:AdminSettings,siteOrigin:string|undefined) {
+  if(!siteOrigin)return;
+  const url=URL.parse(siteOrigin);
+  if(url?.protocol!=='https:' || ![url.origin,url.origin+'/'].includes(siteOrigin))
+    throw Error('FIELD_GUIDE_SITE_ORIGIN 必须是完整的 HTTPS 站点源');
+  // Initialization holds the shared workbench database lock. Keep the same identity across releases.
+  const previous=settings.readSecret<Publisher>('field-guide-publisher');
+  if(previous && previous.origin!==url.origin)return;
+  const publisher=previous ?? {origin:url.origin,privateKey:generateKeyPairSync('ed25519',{
+    privateKeyEncoding:{format:'pem',type:'pkcs8'},publicKeyEncoding:{format:'pem',type:'spki'}
+  }).privateKey};
+  const key=createPublicKey(publisher.privateKey);
+  if(key.asymmetricKeyType!=='ed25519')throw Error('网站发布身份应为 Ed25519');
+  if(!previous)settings.writeSecret('field-guide-publisher',publisher);
+  return {origin:url.origin,publicKey:key.export({format:'pem',type:'spki'}).toString()};
+}
 const digest=(b:Buffer)=>createHash('sha256').update(b).digest('hex');
 async function exchange(config:Publisher,method:string,path:string,bytes:Buffer=Buffer.alloc(0)) {
   const stamp=String(Date.now()),hash=digest(bytes);

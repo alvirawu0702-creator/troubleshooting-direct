@@ -454,6 +454,7 @@ export function renderReview(host,initialReview,{api,session}) {
         const site=serviceTools.serviceHref(review.siteOrigin);
         if(review.siteState==='visible' && site && review.flowSlug) {
           const href=new URL('/guides/'+encodeURIComponent(review.flowSlug)+'/',site);
+          if(locale==='en' || locale==='zh')href.searchParams.set('lang',locale);
           const open=link('查看网站页面',href.href,'secondary');
           open.target='_blank';open.rel='noopener noreferrer';actions.append(open);
         } else if(siteLabels[review.siteState]) {
