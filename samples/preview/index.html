@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>14 号报警 · 自助排障</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header><div class="bar"><strong>车主服务</strong><span class="divider" aria-hidden="true"></span><span>自助排障</span><span class="env">本地测试</span><a class="admin-link" href="http://127.0.0.1:3002/admin/">配置后台</a></div></header>
+  <main>
+    <aside aria-labelledby="flow-title">
+      <h1 id="flow-title">排障流程</h1>
+      <p id="subject"></p>
+      <div id="context" hidden>
+        <h2 class="label">适用范围</h2><p id="applicability"></p>
+        <h2 class="label">样本说明</h2><p id="description"></p>
+      </div>
+    </aside>
+    <section class="card" aria-labelledby="step-title">
+      <p class="stage" id="stage">连接本地服务</p>
+      <h2 id="step-title" tabindex="-1">正在读取流程…</h2>
+      <div id="body"></div>
+      <div id="actions"></div>
+      <nav id="controls" aria-label="步骤导航"></nav>
+    </section>
+  </main>
+  <noscript>请启用 JavaScript 以加载当前排障步骤。</noscript>
+</body>
+</html>

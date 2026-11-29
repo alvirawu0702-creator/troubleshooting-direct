@@ -1,0 +1,11 @@
+export type ServiceState='ready'|'demo'|'missing'|'invalid';
+export function serviceState(value:unknown):ServiceState;
+export function serviceHref(value:unknown):string|null;
+export function articleTag(tag:unknown):string|undefined;
+export function articleLanguageLabel(tag:unknown):string;
+export function articleLocale(graph:{language?:unknown;title?:unknown;description?:unknown;steps?:readonly {title?:unknown;body?:unknown}[]},blocks?:readonly {text:string}[]):string;
+type Article={language?:unknown;readerService?:unknown;title?:unknown;description?:unknown;steps?:readonly {title?:unknown;body?:unknown}[]};
+type ServiceText={stop:string;ticket:string;store:string;purchase:string;riskTitle?:string;riskBody?:string};
+export function articleServiceText(graph:Article):ServiceText|undefined;
+export function serviceCopy(article:string|Article):ServiceText & {scopePending:string};
+export function professionalRiskNotice(article:string|Article):{title:string;body:string};

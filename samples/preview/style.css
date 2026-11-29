@@ -1,0 +1,51 @@
+:root{color-scheme:light;--ink:#182e29;--muted:#4f625b;--green:#17674e;--line:#cdd8cd;--paper:#f3f5ee;--white:#fffefb;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.65 Inter,"Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+header{border-bottom:1px solid var(--line)}
+.bar{max-width:1100px;margin:auto;min-height:72px;display:flex;align-items:center;gap:17px;padding:0 28px;color:var(--muted)}
+.bar strong{font-size:20px;color:var(--ink)}.divider{border-left:1px solid var(--line);height:18px}.env{margin-left:auto;color:var(--muted);font-size:14px}
+main{max-width:1100px;margin:clamp(30px,8vh,95px) auto 50px;padding:0 28px;display:grid;grid-template-columns:minmax(215px,1fr) minmax(0,1.75fr);gap:clamp(24px,6vw,84px);align-items:start}
+aside{padding:22px 0 0}h1,h2,p{margin:0}h1{font-size:clamp(30px,4vw,52px);line-height:1.16;letter-spacing:-.04em}
+#subject{font-size:clamp(20px,2.2vw,27px);margin:10px 0 24px}#context{padding-top:5px;border-top:1px solid var(--line);max-width:330px}#context p{color:var(--muted);font-size:15px;margin:4px 0}.label,.stage{font-size:14px;font-weight:650}.label{margin-top:18px;color:var(--ink)}
+.card{background:var(--white);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(22px,4vw,44px);box-shadow:0 8px 28px #243b2e09}.stage{color:var(--green);margin-bottom:14px}
+#step-title{font-size:clamp(25px,3.2vw,36px);line-height:1.3;text-wrap:balance}#body{margin:12px 0 24px;color:var(--muted);white-space:pre-line}#body p+p{margin-top:10px}
+#actions{display:grid;gap:10px}button,.action{font:inherit;cursor:pointer}.choice{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:54px;padding:12px 16px;text-align:left;color:var(--ink);border:1px solid var(--line);background:#fbfcf8;border-radius:9px;font-weight:600;gap:12px}.choice::after{content:"";width:8px;height:8px;border-top:2px solid var(--green);border-right:2px solid var(--green);transform:rotate(45deg);flex-shrink:0;margin-right:4px}.choice:hover{background:#edf6ed;border-color:var(--green)}
+button:focus-visible,a:focus-visible{outline:3px solid #177262;outline-offset:3px}#step-title:focus{outline:none}#controls:not(:empty){border-top:1px solid var(--line);margin-top:22px;padding-top:12px;display:flex;gap:14px;flex-wrap:wrap}.quiet{border:0;background:none;color:var(--green);padding:8px 3px;min-height:44px}.quiet:hover{text-decoration:underline}
+@media(max-width:700px){.bar{min-height:58px}.bar,main{padding-inline:18px}main{margin-top:20px;display:block}aside{padding-top:0;margin-bottom:20px}#subject{margin:4px 0 8px}#context{max-width:none;padding-top:8px}.label{display:inline;font-size:13px;margin-right:6px}#context p{display:inline;margin:0;font-size:13px}#context p::after{content:"";display:block}.card{padding:23px 20px}#step-title{font-size:25px}}
+@media(prefers-reduced-motion:no-preference){.choice{transition:background-color .15s,border-color .15s}}
+.choice.purchase{color:var(--green);background:var(--white);text-decoration:none}
+.choice:disabled{opacity:.68;background:var(--paper);cursor:default}
+.choice:disabled::after{visibility:hidden}
+#body figure{margin:12px 0}#body video,#body img{display:block;max-width:100%;max-height:480px;object-fit:contain;margin:12px auto}#body video{width:100%;background:#151515}
+.choice.purchase::after{content:"↗";width:auto;height:auto;border:0;transform:none}
+#body .step-body-content{display:grid;gap:1em;line-height:1.72;overflow-wrap:anywhere;color:var(--ink);white-space:normal}
+#body .step-body-content>p,#body .step-body-content>ol,#body .step-body-content>ul,#body .step-body-content>figure{margin:0}
+#body .step-body-content>p,#body .step-body-content li{white-space:pre-wrap}
+#body .step-body-content>ol,#body .step-body-content>ul{padding-inline-start:1.65em}
+#body .step-body-content li+li{margin-top:.35em}
+#body .step-body-content li::marker{color:var(--green);font-weight:650}
+#body .step-body-content figure a{text-underline-offset:3px}
+#body .step-body-content:not(:empty){margin-bottom:1em}
+.step-video{display:grid;gap:.55rem;min-width:0}
+.step-video-stage{position:relative;isolation:isolate;aspect-ratio:16/9;min-width:0;overflow:hidden;border-radius:8px;background:#22272c}
+.step-video-stage video,.step-video-stage iframe,#body .step-video-stage video{display:block;width:100%;height:100%;margin:0;object-fit:contain;border:0}
+.step-video .step-video-cover{position:absolute;inset:0;display:grid;place-items:center;justify-self:stretch;width:100%;height:100%;margin:0;padding:12px;border:0;border-radius:0;background:linear-gradient(145deg,#30383e,#161b20);color:white;cursor:pointer;font:inherit}
+.step-video .step-video-cover[hidden],.step-video .step-video-original[hidden],.step-video .step-video-status[hidden]{display:none}
+.step-video .step-video-cover img,#body .step-video-cover img{position:absolute;inset:0;width:100%;height:100%;margin:0;max-height:none;object-fit:contain}
+.step-video-cover span{display:inline-flex;align-items:center;gap:.7em;z-index:1;min-height:44px;padding:.5em 1em;border:1px solid #ffffff70;border-radius:999px;background:#171d23e8;color:#fff;font-weight:600}
+.step-video-cover span::before{content:"";border-block:6px solid transparent;border-inline-start:10px solid currentColor}
+.step-video-cover:hover span,.step-video-cover:focus-visible span{outline:2px solid white;outline-offset:3px}
+.step-video .step-video-original{justify-self:start;min-height:44px;padding:8px 14px;border:1px solid currentColor;border-radius:6px;color:inherit;background:transparent;font:inherit;font-weight:600;cursor:pointer}
+.step-video .step-video-status{margin:0}
+.admin-link{color:var(--green);font-size:14px;font-weight:600;text-underline-offset:.22em;white-space:nowrap}@media(max-width:460px){.bar{gap:10px}.bar .divider{display:none}}
+#body .professional-risk {
+  margin:0 0 1rem;
+  padding:.85rem 1rem;
+  border-inline-start:3px solid #996318;
+  border-radius:.25rem;
+  color:#593b0f;
+  background:#fff5df;
+  overflow-wrap:anywhere;
+}
+#body .professional-risk strong {display:block;font-weight:700}
+#body .professional-risk p {margin:.25rem 0 0;color:inherit;line-height:1.6}

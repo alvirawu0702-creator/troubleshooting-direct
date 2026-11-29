@@ -1,0 +1,148 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {generateKeyPairSync} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import sharp from 'sharp';
+import {testDb,testService} from './test-db.ts';
+import {migrate} from '../src/db.ts';
+import {initializeLibrary} from '../src/admin-library.ts';
+import {initializeKnowledge} from '../src/admin-knowledge.ts';
+import {initializeAdminGenerations} from '../src/admin-generations.ts';
+import {openAdminSettings} from '../src/admin-settings.ts';
+import {knowledgeDeleteImpact,deleteKnowledge} from '../src/knowledge-deletion.ts';
+import {setArticleVisibility} from '../src/admin-visibility.ts';
+import {configureFlow,createDraft,decide,publish,publishDirectly,readable,submit} from '../src/flows.ts';
+import {listSeriesFlows} from '../src/field-guide-series.ts';
+import {syncPublicReleases} from '../src/field-guide-publisher.ts';
+import {resolveStep,type FlowGraph} from '../src/graph.ts';
+import {createMedia} from '../src/media.ts';
+
+test('禁用隐藏全部发布版本，恢复后同步活动版本，删除知识撤下全部历史发布和媒体',async t=>{
+  const db=await testDb();t.after(()=>db.close());
+  await migrate(db);await initializeLibrary(db);
+  const objects=await mkdtemp(join(tmpdir(),'flow-catalog-'));
+  const originalDir=process.env.OBJECT_DIR,originalBucket=process.env.S3_BUCKET;
+  process.env.OBJECT_DIR=objects;delete process.env.S3_BUCKET;
+  t.after(async()=>{
+    if(originalDir===undefined)delete process.env.OBJECT_DIR;else process.env.OBJECT_DIR=originalDir;
+    if(originalBucket!==undefined)process.env.S3_BUCKET=originalBucket;
+    await rm(objects,{recursive:true,force:true});
+  });
+  await db.query("INSERT INTO auth_members VALUES ('org','admin',ARRAY['admin'],true),('org','ed',ARRAY['editor'],true),('org','reviewer',ARRAY['reviewer'],true)");
+  await db.query(`INSERT INTO knowledge_imports(id,created_by,request_key,kind,title,source_key,source_hash,filename,state,blocks)
+    VALUES ('doc','ed','fixture','text','测试原文','source/test','test','sample.txt','ready',$1)`,
+    [JSON.stringify([{id:'b1',text:'验收样本的模拟观察结果',kind:'paragraph'}])]);
+  await initializeAdminGenerations(db,openAdminSettings(objects));
+  await initializeKnowledge(db);
+  const flow=await configureFlow(db,'admin',{slug:'visibility',service:testService},'org');
+  const sample=JSON.parse(readFileSync(new URL('../samples/alarm-14.json',import.meta.url),'utf8'));
+  const technician=sample.steps.find((s:any)=>s.actor==='professional');
+  const image=await sharp({create:{width:2,height:2,channels:3,background:'blue'}}).png().toBuffer();
+  const publicImage=await createMedia(db,'ed',{contentBase64:image.toString('base64'),audience:'owner',rights:'授权公开',alt:'设备示意图'});
+  technician.media=[{assetId:'raw-photo',kind:'image',required:false,alt:'private caption'},
+    {assetId:publicImage.id,kind:'image',required:false,alt:'设备示意图'}];
+  technician.supplements=[{kind:'video',title:'演示',url:'https://fixture.invalid/approved.mp4',posterAssetId:'raw-photo'}];
+  technician.bodyLayout=[{type:'paragraph',text:technician.body},{type:'asset',assetId:'raw-photo'}];
+  await db.query("INSERT INTO media_versions(id,object_key,sha256,mime,byte_length,filename,alt,audience,rights,source,created_by) VALUES('raw-photo','internal/test','raw','image/png',12,'source.png','private caption','internal','','doc','ed')");
+  async function makeReview(title:string,seriesCodes=['K135']) {
+    const draft=await createDraft(db,'ed',flow.id,{graph:{...sample,title,seriesCodes},sourceId:'doc'},'org');
+    await db.query("INSERT INTO local_admin_generations(request_key,request_hash,source_id,method,draft_id) VALUES ($1,'hash','doc','local',$1)",[draft.id]);
+    const review=await submit(db,draft.id,'ed',{revision:draft.revision,reviewers:['reviewer']},'org');
+    await decide(db,review.id,'reviewer',{revision:review.revision,decision:'approved'},'org');
+    return review;
+  }
+  const first=await publish(db,(await makeReview('第一版')).id);
+  const admin={id:'admin',tenant:'org'};
+  const disable={disabled:true,expectedRevision:0,expectedActiveId:first.id};
+  await assert.rejects(setArticleVisibility(db,flow.id,{id:'ed',tenant:'org'},disable),{status:403});
+  const config={origin:'https://fixture.invalid',privateKey:generateKeyPairSync('ed25519').privateKey.export({type:'pkcs8',format:'pem'}).toString()};
+  let capable=false,writes=0;
+  const uploaded=new Set<string>();
+  let remote:{sequence:number;readerVersion?:number;releases:{id:string;active:boolean;graph:FlowGraph;summary:{language:string}}[];assets:object}={sequence:-1,releases:[],assets:{}};
+  t.mock.method(globalThis,'fetch',async (url:string,init:RequestInit)=>{
+    if(url===config.origin+'/_melody/state') return Response.json({sequence:remote.sequence,
+      ...(capable && {readerVersion:2,catalogReaderVersion:remote.readerVersion??0})});
+    if(url===config.origin+'/_melody/assets/'+publicImage.sha256){
+      assert.equal(capable,true);
+      if(init.method==='HEAD')return new Response(null,{status:uploaded.has(publicImage.id)?200:404});
+      assert.equal(init.method,'PUT');uploaded.add(publicImage.id);return new Response(null);
+    }
+    assert.equal(url,config.origin+'/_melody/catalog');
+    writes++;remote=JSON.parse(Buffer.from(init.body as Uint8Array).toString());return Response.json({});
+  });
+  await syncPublicReleases(db,config);
+  assert.deepEqual(remote.releases.map(r=>r.id),[first.id]);
+  assert.equal(remote.releases[0].summary.language,'zh');
+  assert.equal(remote.readerVersion,undefined);
+  assert.equal(remote.releases[0].graph.steps.find(s=>s.id===technician.id)?.body,'');
+  const initial=remote.sequence;
+  capable=true;
+  await syncPublicReleases(db,config);
+  assert.equal(remote.sequence,initial);assert.equal(remote.readerVersion,2);
+  const route=[{stepId:'switch',actionId:'switch-yes'},{stepId:'model',actionId:'model-unknown'},{stepId:'panel',actionId:'panel-alarm'}];
+  const shared=resolveStep(remote.releases[0].graph,route,uploaded);
+  assert.equal(shared.body,technician.body);assert.equal(shared.professionalRisk,true);
+  assert.deepEqual(shared.media.map(m=>m.assetId),[publicImage.id]);
+  assert.equal(shared.supplements?.[0].url,technician.supplements[0].url);
+  assert.doesNotMatch(JSON.stringify(remote),/raw-photo|private caption|evidence/);
+  await syncPublicReleases(db,config);
+  assert.equal(writes,2);
+  technician.media[0].required=true;
+  const next=await makeReview('第二版');
+  const hidden=await setArticleVisibility(db,flow.id,admin,disable);
+  assert.deepEqual(hidden,{disabled:true,visibilityRevision:1,activeReleaseId:first.id});
+  assert.deepEqual(await setArticleVisibility(db,flow.id,admin,disable),hidden);
+  const second=await publish(db,next.id);
+  for (const r of [first,second]) await assert.rejects(readable(db,r.id),{status:404});
+  assert.deepEqual((await listSeriesFlows(db,'K135')).flows,[]);
+  await syncPublicReleases(db,config);
+  assert.equal(remote.releases.length,0);
+  const enable={disabled:false,expectedRevision:1,expectedActiveId:second.id};
+  await assert.rejects(setArticleVisibility(db,flow.id,admin,{...enable,expectedActiveId:first.id}),{status:409});
+  await assert.rejects(setArticleVisibility(db,flow.id,admin,{...enable,expectedRevision:0}),{status:409});
+  assert.deepEqual(await setArticleVisibility(db,flow.id,admin,enable),{disabled:false,visibilityRevision:2,activeReleaseId:second.id});
+  assert.equal((await readable(db,second.id)).graph.title,'测试原文');
+  assert.equal((await listSeriesFlows(db,'K135','zh')).flows[0].releaseId,second.id);
+  assert.deepEqual((await listSeriesFlows(db,'K135')).flows,[]);
+  await syncPublicReleases(db,config);
+  assert.equal(remote.releases.length,2);
+  assert.deepEqual(remote.releases.filter(r=>r.active).map(r=>r.id),[second.id]);
+  const blocked=remote.releases.find(r=>r.id===second.id)!.graph;
+  assert.equal(resolveStep(blocked,route).kind,'stop');
+  assert.equal(resolveStep(blocked,[...route,{stepId:'engineer',actionId:'internal-service'}]).acceptedAnswers,route.length);
+  assert.doesNotMatch(JSON.stringify(remote),/raw-photo|private caption/);
+  const oldUnlisted=await publish(db,(await makeReview('历史无车系',[])).id);
+  await db.query('UPDATE flow_release SET direct_link=false WHERE id=$1',[oldUnlisted.id]);
+  const draft=await createDraft(db,'ed',flow.id,{graph:{...sample,title:'新版直接发布',seriesCodes:[]},sourceId:'doc'},'org');
+  const direct=await publishDirectly(db,draft.id,'ed','org',draft.revision);
+  await syncPublicReleases(db,config);
+  assert.ok(!remote.releases.some(r=>r.id===oldUnlisted.id));
+  assert.deepEqual(remote.releases.filter(r=>r.active).map(r=>r.id),[direct.releaseId]);
+  assert.deepEqual((await listSeriesFlows(db,'K135')).flows,[]);
+
+  const pendingDraft=await createDraft(db,'ed',flow.id,{graph:sample,sourceId:'doc'},'org');
+  const pending=await submit(db,pendingDraft.id,'ed',{revision:pendingDraft.revision,reviewers:['reviewer']},'org');
+  const knowledgeId=(await db.query("SELECT knowledge_id FROM kb_revision WHERE source_id='doc'")).rows[0].knowledge_id;
+  const impact=await knowledgeDeleteImpact(db,admin,knowledgeId);
+  assert.deepEqual(impact.flows.map(f=>[f.id,f.published]),[[flow.id,true]]);
+  const previousSequence=remote.sequence;
+  await deleteKnowledge(db,admin,knowledgeId,impact.token);
+  const releaseIds=[first.id,second.id,oldUnlisted.id,direct.releaseId].sort();
+  for(const id of releaseIds)await assert.rejects(readable(db,id),{status:404});
+  await assert.rejects(decide(db,pending.id,'reviewer',{decision:'approved',revision:pending.revision},'org'),{status:404});
+  await assert.rejects(publishDirectly(db,draft.id,'ed','org',draft.revision),{status:404});
+  await assert.rejects(setArticleVisibility(db,flow.id,admin,enable),{status:404});
+  const otherFlow=await configureFlow(db,'admin',{slug:'another-guide',service:testService},'org');
+  await assert.rejects(createDraft(db,'ed',otherFlow.id,{sourceId:'doc',graph:sample},'org'),{status:404});
+  assert.deepEqual((await listSeriesFlows(db,'K135','zh')).flows,[]);
+  await syncPublicReleases(db,config);
+  assert.ok(remote.sequence>previousSequence);
+  assert.deepEqual(remote.releases,releaseIds.map(id=>({id,withdrawn:true})));
+  assert.deepEqual(remote.assets,{});
+  const afterDeletion=writes;
+  await syncPublicReleases(db,config);
+  assert.equal(writes,afterDeletion);
+});

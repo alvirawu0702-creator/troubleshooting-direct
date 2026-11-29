@@ -1,0 +1,427 @@
+{
+  "title": "14 号报警／油门转把异常（测试样本）",
+  "description": "用模拟观察核对排障路径。样本未获售后技术负责人签认。",
+  "applicability": "仅在测试环境使用模拟车型 A。",
+  "entry": "switch",
+  "service": {
+    "ticket": "",
+    "store": ""
+  },
+  "steps": [
+    {
+      "id": "switch",
+      "kind": "step",
+      "actor": "owner",
+      "scope": "general",
+      "title": "核对空气开关",
+      "body": "根据测试记录选择设备配置。",
+      "evidence": {
+        "editor": "验收样本编写者",
+        "note": "模拟观察，依据 V1.1 安全验收用例。核对空气开关"
+      },
+      "actions": [
+        {
+          "id": "switch-yes",
+          "type": "continue",
+          "label": "有空气开关",
+          "target": "model",
+          "sets": {
+            "airSwitch": "confirmed"
+          },
+          "evidence": {
+            "editor": "验收样本编写者",
+            "note": "模拟观察，依据 V1.1 安全验收用例。有空气开关"
+          }
+        },
+        {
+          "id": "switch-no",
+          "type": "continue",
+          "label": "无空气开关",
+          "target": "credential",
+          "sets": {
+            "airSwitch": "denied"
+          },
+          "evidence": {
+            "editor": "验收样本编写者",
+            "note": "模拟观察，依据 V1.1 安全验收用例。无空气开关"
+          }
+        },
+        {
+          "id": "switch-unknown",
+          "type": "continue",
+          "label": "无法确认",
+          "target": "support",
+          "evidence": {
+            "editor": "验收样本编写者",
+            "note": "模拟观察，依据 V1.1 安全验收用例。无法确认"
+          }
+        }
+      ]
+    },
+    {
+      "id": "credential",
+      "kind": "step",
+      "actor": "owner",
+      "scope": "restricted",
+      "title": "核对重启前提",
+      "body": "已设置开机密码，或持有配套 NFC 卡吗？",
+      "evidence": {
+        "editor": "验收样本编写者",
+        "note": "模拟观察，依据 V1.1 安全验收用例。核对重启前提"
+      },
+      "actions": [
+        {
+          "id": "credential-present",
+          "type": "continue",
+          "label": "有",
+          "target": "restart-observation",
+          "sets": {
+            "credentialReady": "confirmed"
+          },
+          "evidence": {
+            "editor": "验收样本编写者",
+            "note": "模拟观察，依据 V1.1 安全验收用例。有"
+          }
+        },
+        {
+          "id": "credential-none",
+          "label": "两者都没有，提交工单",
+          "type": "ticket"
+        },
+        {
+          "id": "credential-unsure",
+          "type": "continue",
+          "label": "无法确认",
+          "target": "support",
+          "evidence": {
+            "editor": "验收样本编写者",
+            "note": "模拟观察，依据 V1.1 安全验收用例。无法确认"
+          }
+        }
+      ],
+      "requires": {
+        "airSwitch": "denied"
+      }
+    },
+    {
+      "id": "restart-observation",
+      "kind": "step",
+      "actor": "owner",
+      "scope": "restricted",
+      "title": "核对模拟重启记录",
+      "body": "请读取测试记录中的仪表状态。",
+      "evidence": {
+        "editor": "验收样本编写者",
+        "note": "模拟观察，依据 V1.1 安全验收用例。核对模拟重启记录"
+      },
+      "actions": [
+        {
+          "id": "record-checked",
+          "type": "continue",
+          "label": "查看模拟结果",
+          "target": "model",
+          "evidence": {
+            "editor": "验收样本编写者",
+            "note": "模拟观察，依据 V1.1 安全验收用例。查看模拟结果"
+          }
+        }
+      ],
+      "requires": {
+        "credentialReady": "confirmed",
+        "airSwitch": "denied"
+      }
+    },
+    {
+      "id": "model",
+      "kind": "step",
+      "actor": "owner",
+      "scope": "general",
+      "title": "核对车型",
+      "body": "测试记录中是否已确认属于适用车型 A？",
+      "evidence": {
+        "editor": "验收样本编写者",
+        "note": "模拟观察，依据 V1.1 安全验收用例。核对车型"
+      },
+      "actions": [
+        {
+          "id": "model-a",
+          "type": "continue",
+          "label": "已确认是车型 A",
+          "target": "model-check",
+          "sets": {
+            "modelA": "confirmed"
+          },
+          "evidence": {
+            "editor": "验收样本编写者",
+            "note": "模拟观察，依据 V1.1 安全验收用例。已确认是车型 A"
+          }
+        },
+        {
+          "id": "model-other",
+          "type": "continue",
+          "label": "其他车型",
+          "target": "panel",
+          "sets": {
+            "modelA": "denied"
+          },
+          "evidence": {
+            "editor": "验收样本编写者",
+            "note": "模拟观察，依据 V1.1 安全验收用例。其他车型"
+          }
+        },
+        {
+          "id": "model-unknown",
+          "type": "continue",
+          "label": "无法确认，跳过车型专属检查",
+          "target": "panel",
+          "sets": {
+            "modelA": "unknown"
+          },
+          "evidence": {
+            "editor": "验收样本编写者",
+            "note": "模拟观察，依据 V1.1 安全验收用例。无法确认，跳过车型专属检查"
+          }
+        }
+      ]
+    },
+    {
+      "id": "model-check",
+      "kind": "step",
+      "actor": "owner",
+      "scope": "restricted",
+      "title": "车型 A 专属检查（模拟）",
+      "body": "核对测试记录中的车型专属校准结果。",
+      "evidence": {
+        "editor": "验收样本编写者",
+        "note": "模拟观察，依据 V1.1 安全验收用例。车型 A 专属检查（模拟）"
+      },
+      "actions": [
+        {
+          "id": "calibration-checked",
+          "type": "continue",
+          "label": "继续查看仪表记录",
+          "target": "panel",
+          "evidence": {
+            "editor": "验收样本编写者",
+            "note": "模拟观察，依据 V1.1 安全验收用例。继续查看仪表记录"
+          }
+        }
+      ],
+      "requires": {
+        "modelA": "confirmed"
+      },
+      "phase": "advanced",
+      "safety": "本用例只读取模拟结果。",
+      "supplements": [
+        {
+          "title": "车型 A 校准教程（测试链接）",
+          "url": "https://training.example.com/model-a/calibration"
+        }
+      ]
+    },
+    {
+      "id": "panel",
+      "kind": "step",
+      "actor": "owner",
+      "scope": "general",
+      "title": "观察仪表",
+      "body": "测试记录中的仪表当前是否仍显示 14 号报警？",
+      "evidence": {
+        "editor": "验收样本编写者",
+        "note": "模拟观察，依据 V1.1 安全验收用例。观察仪表"
+      },
+      "actions": [
+        {
+          "id": "panel-clear",
+          "type": "continue",
+          "label": "报警码消失",
+          "target": "observed",
+          "sets": {
+            "codeCleared": "confirmed"
+          },
+          "evidence": {
+            "editor": "验收样本编写者",
+            "note": "模拟观察，依据 V1.1 安全验收用例。报警码消失"
+          }
+        },
+        {
+          "id": "panel-alarm",
+          "type": "continue",
+          "label": "仍显示报警码",
+          "target": "engineer",
+          "sets": {
+            "codeCleared": "denied"
+          },
+          "evidence": {
+            "editor": "验收样本编写者",
+            "note": "模拟观察，依据 V1.1 安全验收用例。仍显示报警码"
+          }
+        },
+        {
+          "id": "panel-unknown",
+          "type": "continue",
+          "label": "无法确认",
+          "target": "support",
+          "sets": {
+            "codeCleared": "unknown"
+          },
+          "evidence": {
+            "editor": "验收样本编写者",
+            "note": "模拟观察，依据 V1.1 安全验收用例。无法确认"
+          }
+        },
+        {
+          "id": "panel-model-record",
+          "label": "查看车型 A 的模拟适用记录",
+          "type": "continue",
+          "target": "model-record",
+          "when": {
+            "modelA": "confirmed"
+          },
+          "evidence": {
+            "editor": "验收样本编写者",
+            "note": "V1.1 要求跨分支汇合维持车型限制。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "observed",
+      "kind": "step",
+      "actor": "owner",
+      "scope": "general",
+      "title": "仪表当前未显示 14 号报警",
+      "body": "请核对测试记录中的其他异常表现。",
+      "evidence": {
+        "editor": "验收样本编写者",
+        "note": "模拟观察，依据 V1.1 安全验收用例。仪表当前未显示 14 号报警"
+      },
+      "actions": [
+        {
+          "id": "symptom-still",
+          "type": "continue",
+          "label": "异常仍在",
+          "target": "observed-stop",
+          "sets": {
+            "abnormal": "confirmed"
+          },
+          "evidence": {
+            "editor": "验收样本编写者",
+            "note": "模拟观察，依据 V1.1 安全验收用例。异常仍在"
+          }
+        },
+        {
+          "id": "symptom-unsure",
+          "type": "continue",
+          "label": "无法确认",
+          "target": "observed-stop",
+          "sets": {
+            "abnormal": "unknown"
+          },
+          "evidence": {
+            "editor": "验收样本编写者",
+            "note": "模拟观察，依据 V1.1 安全验收用例。无法确认"
+          }
+        },
+        {
+          "id": "symptom-none",
+          "type": "continue",
+          "label": "未观察到其他异常",
+          "target": "observed-stop",
+          "sets": {
+            "abnormal": "denied"
+          },
+          "evidence": {
+            "editor": "验收样本编写者",
+            "note": "模拟观察，依据 V1.1 安全验收用例。未观察到其他异常"
+          }
+        }
+      ],
+      "requires": {
+        "codeCleared": "confirmed"
+      }
+    },
+    {
+      "id": "observed-stop",
+      "kind": "stop",
+      "actor": "owner",
+      "scope": "general",
+      "title": "停止自助排障",
+      "body": "仪表当前未显示 14 号报警。请停止自助排障并联系售后。",
+      "evidence": {
+        "editor": "验收样本编写者",
+        "note": "模拟观察，依据 V1.1 安全验收用例。停止自助排障"
+      },
+      "actions": [],
+      "requires": {
+        "codeCleared": "confirmed"
+      }
+    },
+    {
+      "id": "engineer",
+      "kind": "step",
+      "actor": "professional",
+      "scope": "general",
+      "title": "专业人员故障核查",
+      "body": "专业人员内部模拟记录：按售后审核依据核对异常。",
+      "evidence": {
+        "editor": "验收样本编写者",
+        "note": "模拟观察，依据 V1.1 安全验收用例。专业人员故障核查"
+      },
+      "actions": [
+        {
+          "id": "internal-service",
+          "type": "continue",
+          "label": "转售后工单或门店",
+          "target": "support",
+          "evidence": {
+            "editor": "验收样本编写者",
+            "note": "模拟观察，依据 V1.1 安全验收用例。转售后工单或门店"
+          }
+        }
+      ]
+    },
+    {
+      "id": "support",
+      "kind": "stop",
+      "actor": "owner",
+      "scope": "general",
+      "title": "停止自助排障",
+      "body": "请停止自助排障并联系售后。",
+      "evidence": {
+        "editor": "验收样本编写者",
+        "note": "模拟观察，依据 V1.1 安全验收用例。停止自助排障"
+      },
+      "actions": []
+    },
+    {
+      "id": "model-record",
+      "kind": "step",
+      "actor": "owner",
+      "scope": "restricted",
+      "phase": "advanced",
+      "title": "车型 A 应急骑行适用性（模拟记录）",
+      "body": "只核对该车型的应急骑行指引审批记录。样本不提供操作说明。",
+      "safety": "无需进行骑行验证。",
+      "requires": {
+        "modelA": "confirmed"
+      },
+      "evidence": {
+        "editor": "验收样本编写者",
+        "note": "模拟车型专属数据，用于核对接口隔离。"
+      },
+      "actions": [
+        {
+          "id": "record-ticket",
+          "type": "ticket",
+          "label": "提交工单"
+        },
+        {
+          "id": "record-store",
+          "type": "store",
+          "label": "查找门店"
+        }
+      ]
+    }
+  ]
+}

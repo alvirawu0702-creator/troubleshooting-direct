@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>知识库 · 排障流生成工作台</title>
+  <link rel="stylesheet" href="/admin/style.css">
+  <link rel="stylesheet" href="/admin/flow-canvas.css">
+  <link rel="stylesheet" href="/admin/knowledge.css">
+  <link rel="stylesheet" href="/admin/workflow-canvas.css">
+  <script type="module" src="/admin/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">跳至工作区</a>
+  <svg class="icon-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <symbol id="i-knowledge" viewBox="0 0 24 24"><path d="M3 4h4v16H3zm6 0h4v16H9zm6 2 4-1 3 14-4 1z"/></symbol>
+      <symbol id="i-flow" viewBox="0 0 24 24"><rect x="2.8" y="3.5" width="7" height="6" rx="1.3"/><rect x="14.2" y="14.5" width="7" height="6" rx="1.3"/><path d="M6.3 9.5v5a3 3 0 0 0 3 3h4.9M10 6.5h9"/></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><path d="M3 7h6m5 0h7M3 17h10m5 0h3"/><circle cx="11.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.7" cy="10.7" r="6.7"/><path d="m16 16 4.5 4.5"/></symbol>
+      <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2"/><path d="M4.8 20a7.3 7.3 0 0 1 14.4 0"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4.5 4.5V21H6zM14 3v5h4.5M9 12h6M9 16h4"/></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="m11 6-6 6 6 6M5 12h15"/></symbol>
+      <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="9" r="4.5"/><path d="m11.5 12.5 7.2 7.2 2.2-2.2-2-2 1.4-1.4-2-2-1.4 1.4"/></symbol>
+      <symbol id="i-id" viewBox="0 0 24 24"><rect x="2.8" y="5" width="18.4" height="14" rx="2"/><circle cx="8.5" cy="10.4" r="1.7"/><path d="M5.6 15.3a3 3 0 0 1 5.8 0M14 10h4M14 14h3"/></symbol>
+    </defs>
+  </svg>
+  <header class="topbar"><div class="top-inner">
+    <div class="brand"><svg class="brand-logo" viewBox="0 0 118 24" role="img" aria-label="Segway" focusable="false" fill="none"><path fill="#000" d="M12 0c6.623 0 12 5.365 12 12 0 6.623-5.377 12-12 12S0 18.623 0 12C0 5.365 5.377 0 12 0m5.34 5.723c0-1.16-.937-2.097-2.096-2.097s-2.097.937-2.097 2.097.937 2.096 2.097 2.096 2.096-.937 2.096-2.096m-1.492 6.45c.382-1.197.333-2.122-.222-2.812-.728-.938-1.961-.913-2.22-.913H6.462a.62.62 0 0 0-.616.63c0 .344.284.616.616.616h6.932c.234 0 .925.024 1.245.468.333.481.198 1.11.025 1.64 0 0-1.924 6.155-2.072 6.624-.308.999-1.196 1.763-2.245 1.32-.838-.358-.826-1.283-.456-2.023l1.973-3.898c.395-.777-.012-1.245-.863-1.245H7.338a.62.62 0 0 0-.617.629c0 .345.284.616.617.616h.9c.235 0 .876-.024 1.234.469.308.469.246.863.037 1.542l-.777 2.503c-.136.42-.395 1.85 1.122 2.528 1.505.679 3.293-.061 3.811-1.69.358-1.158 2.183-7.004 2.183-7.004m-2.689-1.049a.63.63 0 0 0-.616-.629h-7.77a.62.62 0 0 0-.617.63c0 .345.284.616.617.616h7.77a.61.61 0 0 0 .616-.617M36.236 9.583c0-.518.58-.679 1.208-.679h4.7V7.388h-5.538c-1.912 0-5.415.419-5.415 2.318 0 2.689 6.537 3.305 6.537 4.576 0 .518-.641.962-2.11.962-.998 0-2.774-.087-4.427-.481v1.467c1.16.296 2.788.518 5.057.518 3.81 0 6.425-.974 6.425-2.491.013-2.602-6.437-3.318-6.437-4.674m34.544 1.566h-4.255v1.517h1.147c.296 0 .543.247.543.543v1.073c0 .518-.506.962-1.973.962h-.987c-1.073 0-1.517-.691-1.517-1.246v-3.971c0-.592.42-1.123 1.32-1.123h5.574V7.388h-7.51c-1.554 0-3.454.9-3.454 3.058v3.12c0 3.096 3.478 3.22 5.772 3.22h.296c3.811 0 6.34-.975 6.34-2.492v-1.875a1.29 1.29 0 0 0-1.296-1.27m16.033 1.986c-.037.098-.11.148-.197.148a.21.21 0 0 1-.198-.148c0-.013-1.405-4.453-1.405-4.453-.247-.777-1.012-1.294-1.863-1.294-.85 0-1.69.505-1.936 1.294 0 0-1.394 4.44-1.394 4.453-.037.098-.11.148-.197.148a.21.21 0 0 1-.197-.148c0-.013-1.8-5.747-1.8-5.747h-3.467l2.566 8.176c.222.716 1.184 1.197 2.183 1.197s1.985-.47 2.207-1.172l1.061-3.367a.26.26 0 0 1 .247-.173c.123 0 .222.074.259.173l1.048 3.342c.222.716 1.184 1.197 2.183 1.197s1.986-.47 2.208-1.172l2.577-8.201h-2.06c-.024 0-1.812 5.734-1.825 5.747m13.616-5.193c-.777-.518-1.715-.727-2.664-.727s-1.887.21-2.664.727c-.814.543-1.332 1.431-1.603 2.282L91.512 16.6h2.491l.605-1.936c.024-.099.11-.173.234-.173h4.502c.11 0 .197.062.222.16l.616 1.962h3.836l-1.986-6.377c-.271-.863-.789-1.75-1.603-2.294m-1.69 5.02h-3.28c-.173 0-.272-.148-.235-.284l.827-2.639c.135-.42.567-.666.999-.666.567 0 .974.345 1.097.715l.814 2.59a.223.223 0 0 1-.222.284M113.7 7.4l-2.454 3.515a.52.52 0 0 1-.444.234.51.51 0 0 1-.444-.234l-2.467-3.527h-3.848l3.688 5.278c.185.247.432.555.432.9v2.245c0 .382.271.678.579.777.346.11.814.173 1.345.173.518 0 .999-.062 1.344-.173a.83.83 0 0 0 .579-.777v-2.245c0-.345.247-.666.432-.912l3.688-5.254zm-63.971 6.61v-.801c0-.321.271-.543.53-.543H55.5v-1.517h-5.23a.55.55 0 0 1-.554-.555v-.567c0-.592.419-1.123 1.32-1.123h5.389V7.388h-7.326c-1.554 0-3.453.9-3.453 3.058v3.12c0 3.096 3.478 3.22 5.771 3.22 2.43 0 4.477-.198 5.55-.494v-1.48c-1.48.37-4.07.456-5.722.456-1.073-.012-1.517-.703-1.517-1.258" xmlns="http://www.w3.org/2000/svg" /></svg><span class="brand-rule" aria-hidden="true"></span><strong>排障流生成工作台</strong></div>
+    <nav class="main-nav" id="main-nav" aria-label="主导航" hidden>
+      <a href="#knowledge" id="nav-knowledge" hidden><svg class="ico" aria-hidden="true"><use href="#i-knowledge"/></svg>知识</a>
+      <a href="#flows" id="nav-flows"><svg class="ico" aria-hidden="true"><use href="#i-flow"/></svg>排障流</a>
+      <a href="#settings" id="nav-settings" hidden><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg>系统设置</a>
+    </nav>
+    <div class="account-actions" id="account-actions" hidden><a href="#reviews" id="nav-reviews" class="inbox-link" hidden>我的审核</a><a class="identity" id="identity"><svg class="ico"><use href="#i-user"/></svg><span id="identity-label">正在连接</span></a><button class="header-logout" id="header-logout" type="button" hidden>退出</button></div>
+  </div></header>
+  <main class="workspace" id="main" tabindex="-1">
+    <div id="global-status" role="status" aria-live="polite">正在连接工作台…</div>
+    <section id="access" class="panel access" aria-labelledby="access-heading" hidden>
+      <div class="access-intro">
+        <span class="access-mark" aria-hidden="true"><svg class="ico"><use href="#i-id"/></svg></span>
+        <h1 id="access-heading"></h1>
+        <p class="access-org">所属组织 <strong id="login-organization">Melody吴小贤</strong></p>
+      </div>
+      <div id="login-methods" class="login-methods" role="tablist" aria-label="登录方式">
+        <button type="button" id="login-tab-feishu" role="tab" aria-selected="true" aria-controls="login-panel-feishu">飞书登录</button>
+        <button type="button" id="login-tab-password" role="tab" aria-selected="false" aria-controls="login-panel-password" tabindex="-1">账号密码登录</button>
+      </div>
+      <div id="login-panel-feishu" role="tabpanel" aria-labelledby="login-tab-feishu">
+        <p class="login-help" id="access-message"></p>
+        <div class="action-row access-actions">
+          <a class="primary" id="access-login" href="/admin/auth/login" hidden>使用飞书登录<svg class="ico" aria-hidden="true"><use href="#i-back"/></svg></a>
+        </div>
+      </div>
+      <div id="login-panel-password" role="tabpanel" aria-labelledby="login-tab-password" hidden>
+        <form id="password-login-form" method="post">
+          <div class="login-fields">
+            <label for="login-username">账号</label><input id="login-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+            <label for="login-password">密码</label><input id="login-password" name="password" type="password" autocomplete="current-password" required>
+            <p id="password-login-status" class="feedback" role="status"></p>
+          </div>
+          <div class="action-row access-actions"><button type="submit" class="primary">登录工作台</button></div>
+        </form>
+      </div>
+      <div class="action-row access-actions">
+        <button class="secondary" id="access-logout" type="button" hidden>退出当前账号</button>
+      </div>
+    </section>
+    <section id="knowledge-view" hidden aria-label="知识管理"></section>
+    <section id="library" hidden aria-labelledby="library-heading">
+      <div class="panel list-panel">
+        <div class="list-tools">
+          <h1 id="library-heading">全部排障流</h1>
+          <div class="search-tools">
+            <label class="searchbox"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><input id="search" type="search" maxlength="200" aria-label="搜索排障流" placeholder="搜索流程名称或原文标题"></label>
+            <label class="series-filter" id="series-filter-label" hidden><span>车系</span><select id="series-filter"><option value="">全部车系</option></select></label>
+            <label class="series-filter publication-filter"><span>发布状态</span><select id="publication-filter"><option value="">全部状态</option><option value="unpublished">未发布</option><option value="in-review">审核中</option><option value="revision-review">新版审核中</option><option value="awaiting-publication">待发布</option><option value="published">已发布</option><option value="disabled">已禁用</option></select></label>
+          </div>
+          <div class="action-row library-actions">
+            <a class="row-link" href="#flows" id="clear-knowledge-flow-filter" hidden>查看全部排障流</a>
+            <a class="secondary" id="resume-generation" hidden>查看最近的生成任务</a>
+            <a class="secondary" href="#workflow"><svg class="ico" aria-hidden="true"><use href="#i-flow"/></svg>生成编排</a>
+            <a class="primary" href="#new"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>从知识创建排障流</a>
+          </div>
+        </div>
+        <div id="library-list" aria-live="polite"></div>
+      </div>
+      <nav id="pagination" class="pagination" aria-label="排障流分页" hidden>
+        <span id="page-info" role="status"></span>
+        <div class="action-row"><button id="prev" class="secondary" type="button">上一页</button><button id="next" class="secondary" type="button">下一页</button></div>
+      </nav>
+    </section>
+    <section id="composer" hidden>
+      <a class="back-button" href="#flows"><svg class="ico"><use href="#i-back"/></svg>排障流资料库</a>
+      <div class="page-heading"><h1 id="compose-heading">新建排障流</h1><div class="heading-tools"><p>从 Word 生成步骤和分支，在流程图上点选编辑。</p><a class="row-link" href="#workflow">查看生成流程</a></div></div>
+      <section class="panel edit-panel" aria-labelledby="source-heading">
+        <div class="panel-head"><h2 id="source-heading">知识原文</h2><button type="button" class="text-button" id="example">填入示例</button></div>
+          <form id="source-form" autocomplete="off">
+            <fieldset class="source-types"><legend class="field-label">文档来源</legend>
+              <div class="segment">
+                <label><input type="radio" name="kind" value="docx" checked><span>上传 Word</span></label>
+                <label><input type="radio" name="kind" value="saved"><span>已导入文档</span></label>
+                <label><input type="radio" name="kind" value="text"><span>纯文本</span></label>
+                <label><input type="radio" name="kind" value="html"><span>HTML</span></label>
+              </div>
+            </fieldset>
+            <div id="saved-input" hidden>
+              <label class="field-label" for="source-search">查找文档</label>
+              <input type="search" id="source-search" maxlength="200" placeholder="按标题或文件名搜索">
+              <label class="field-label" for="saved-source">选择已导入文档</label>
+              <select id="saved-source"><option value="">请选择文档</option></select>
+            </div>
+            <div id="text-input">
+              <label class="field-label" for="content" id="content-label">原文内容</label>
+              <textarea id="content" rows="6" required maxlength="600000" placeholder="粘贴检查步骤、判断条件和对应去向。每段或每个步骤单独成行。"></textarea>
+            </div>
+            <div id="file-input" hidden>
+              <label class="field-label" for="word">选择 .docx 文件</label>
+              <input type="file" id="word" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+              <small>支持 Word 文档，大小上限为 10 MB。</small>
+            </div>
+            <div id="title-field"><label class="field-label" for="title">流程名称</label>
+              <input type="text" maxlength="200" id="title" required placeholder="默认使用 Word 文件名"></div>
+            <div class="method-line"><div><label class="field-label" for="method">生成方式</label>
+              <select id="method"><option value="ai" id="ai-option" selected>智谱 GLM 生成</option><option value="local">本地规则生成</option></select></div>
+              <p id="method-hint">在本机提取步骤、分支与原文依据。</p>
+              <a id="configure-glm" class="row-link" href="#settings" hidden>配置 GLM</a>
+            </div>
+            <div id="import-warnings" class="notice" hidden></div>
+            <div class="form-footer">
+              <p role="status" aria-live="polite" id="status"></p>
+              <button type="submit" class="primary" id="generate">使用全文生成</button>
+            </div>
+          </form>
+      </section>
+    </section>
+    <section id="generation" hidden aria-labelledby="generation-heading">
+      <a class="back-button" href="#flows"><svg class="ico"><use href="#i-back"/></svg>排障流资料库</a>
+      <div class="panel generation-card">
+        <div class="page-heading"><h1 id="generation-heading">正在读取生成状态</h1></div>
+        <p id="generation-status" role="status"></p>
+        <p id="generation-elapsed" role="timer" hidden></p>
+        <a class="primary action-end" id="generation-action" hidden></a>
+      </div>
+    </section>
+    <section id="workflow" hidden aria-labelledby="workflow-heading">
+      <header class="workflow-heading"><h1 id="workflow-heading">排障流生成编排</h1>
+        <a class="secondary" id="workflow-back" href="#flows"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg><span>返回排障流列表</span></a>
+      </header>
+      <p id="workflow-state" class="feedback" role="status"></p>
+      <button id="retry-workflow" class="secondary action-end" type="button" hidden>重新读取</button>
+      <div id="workflow-content" hidden></div>
+    </section>
+    <section id="draft-view" hidden>
+      <div id="editor"></div>
+      <section class="panel review-panel" id="draft-review" aria-label="发布排障流"></section>
+      <details class="panel source-details" id="rebuild-panel" hidden>
+        <summary>按新版规则另存草稿</summary>
+        <p>用这一版本的生成底稿和原文重新整理步骤。新草稿不含人工编辑，本次操作不调用 GLM。</p>
+        <div class="settings-actions"><p id="rebuild-result" role="status" aria-live="polite"></p>
+          <button type="button" class="secondary" id="rebuild-draft">另存为新草稿</button></div>
+      </details>
+      <details class="panel source-details" id="versions"><summary>版本记录</summary><div id="version-list"></div></details>
+    </section>
+    <section id="review-inbox" hidden aria-label="我的审核"></section>
+    <section id="review-view" hidden aria-label="排障流审核">
+      <nav class="review-navigation" aria-label="审核页导航">
+        <a id="review-back" class="secondary" href="#flows"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg><span>返回排障流列表</span></a>
+      </nav>
+      <div id="review-content"></div>
+    </section>
+    <section id="settings" hidden aria-labelledby="settings-heading">
+      <div class="page-heading"><h1 id="settings-heading">系统设置</h1></div>
+      <div class="settings-tabs" role="tablist" aria-label="系统配置类型">
+        <a role="tab" id="tab-model" aria-selected="true" aria-controls="panel-model" href="#settings/model">模型配置</a>
+        <a role="tab" id="tab-feishu" aria-selected="false" aria-controls="panel-feishu" tabindex="-1" href="#settings/feishu">飞书连接配置</a>
+        <a role="tab" id="tab-accounts" aria-selected="false" aria-controls="panel-accounts" tabindex="-1" href="#settings/accounts">账号管理</a>
+        <a role="tab" id="tab-approval" aria-selected="false" aria-controls="panel-approval" tabindex="-1" href="#settings/approval">审批流程</a>
+        <a role="tab" id="tab-external" aria-selected="false" aria-controls="panel-external" tabindex="-1" href="#settings/external">外部系统跳转配置</a>
+        <a role="tab" id="tab-knowledge-api" aria-selected="false" aria-controls="panel-knowledge-api" tabindex="-1" href="#settings/knowledge-api">知识库 API</a>
+      </div>
+      <div class="settings-panels">
+        <section class="panel setting-panel" id="panel-knowledge-api" role="tabpanel" aria-labelledby="tab-knowledge-api" hidden>
+          <div class="settings-head"><div><h2>知识库 API</h2><p>为后续从企业知识库导入内容保存连接配置。</p></div><span class="connection-state">预留 · 未启用</span></div>
+          <form id="kb-api-form" autocomplete="off">
+            <div class="setting-row"><label for="kb-api-url">服务地址</label><input type="url" id="kb-api-url" placeholder="https://" maxlength="2048" spellcheck="false"></div>
+            <div class="setting-row"><label for="kb-api-auth">鉴权方式</label><select id="kb-api-auth"><option value="bearer">Bearer Token</option><option value="key">API Key</option><option value="none">无需鉴权</option></select></div>
+            <div class="setting-row" id="kb-api-credential-row"><label for="kb-api-credential">访问凭据</label><input type="password" id="kb-api-credential" maxlength="4096" autocomplete="new-password"></div>
+            <p class="hint settings-field-note">保存配置后不会连接外部知识库或执行同步。</p>
+            <div class="setting-footer"><button type="button" id="kb-api-clear" class="text-button" hidden>移除已保存凭据</button><button type="submit" class="primary">保存配置</button></div>
+          </form>
+          <p id="kb-api-status" class="feedback" role="status"></p><button type="button" class="secondary settings-retry" data-reload="knowledge-api" hidden>重新读取配置</button>
+        </section>
+        <section class="panel setting-panel" id="panel-model" role="tabpanel" aria-labelledby="tab-model">
+          <div class="settings-head"><div><h2>智谱 GLM</h2><p>用于从导入的原文生成排障流草稿。</p></div><span class="connection-state" id="model-state"></span></div>
+          <form id="settings-form" autocomplete="off">
+            <div class="setting-row"><label for="model">模型名称</label><input id="model" type="text" required maxlength="128" placeholder="glm-4.7-flash" spellcheck="false"></div>
+            <div class="setting-row"><label for="api-key">GLM API Key</label><div><input type="password" id="api-key" placeholder="输入智谱开放平台密钥" autocomplete="new-password" spellcheck="false" aria-describedby="key-hint"><small id="key-hint"></small></div></div>
+            <div class="setting-row setting-meta"><span>配置版本</span><div><strong id="settings-version">—</strong><a class="row-link" href="#workflow">打开生成编排</a></div></div>
+            <div class="setting-footer"><button id="clear-key" type="button" class="text-button" hidden>移除密钥</button><button class="primary" type="submit">保存模型设置</button></div>
+          </form>
+          <p id="settings-status" class="feedback" role="status"></p>
+          <button type="button" class="secondary settings-retry" data-reload="model" hidden>重新读取模型配置</button>
+        </section>
+        <section class="panel setting-panel" id="panel-feishu" role="tabpanel" aria-labelledby="tab-feishu" hidden>
+          <div class="settings-head"><div><h2>飞书身份</h2><p>管理企业应用、登录回调和工作台成员权限。</p></div><span class="connection-state" id="feishu-state"></span></div>
+          <div class="settings-account"><div id="account-detail" class="account-detail"></div>
+            <a class="secondary" id="feishu-login" href="/admin/auth/login" hidden>使用飞书登录</a>
+            <button class="secondary" id="logout" type="button" hidden>退出飞书登录</button>
+          </div>
+          <details id="feishu-config" class="config-details" open><summary>飞书应用配置</summary>
+            <form id="feishu-form" autocomplete="off">
+              <div class="setting-row"><label for="app-id">App ID</label><input id="app-id" required maxlength="128" type="text" placeholder="cli_…" spellcheck="false"></div>
+              <div class="setting-row"><label for="app-secret">App Secret</label><input id="app-secret" type="password" placeholder="输入飞书应用密钥" autocomplete="new-password" spellcheck="false"></div>
+              <div class="setting-row"><label for="tenant-key">企业 Tenant Key</label><input id="tenant-key" required maxlength="256" type="text" spellcheck="false"></div>
+              <div class="setting-row"><label for="origin">后台访问地址</label><input type="url" id="origin" required spellcheck="false"></div>
+              <div class="setting-row"><label for="callback">登录回调地址</label><div><div class="copy-field"><input id="callback" type="text" readonly aria-describedby="callback-hint"><button type="button" id="copy-callback" class="secondary">复制</button></div><small id="callback-hint">复制到飞书开放平台的「安全设置 → 重定向 URL」。</small></div></div>
+              <div class="setting-row"><label for="card-callback">审批卡片回调地址</label><div>
+                <div class="copy-field"><input id="card-callback" type="text" readonly><button type="button" id="copy-card-callback" class="secondary">复制</button></div>
+                <small>在飞书开放平台「事件与回调 → 回调配置」订阅卡片回传交互（card.action.trigger）。飞书须能通过 HTTPS 访问此地址。</small>
+              </div></div>
+              <div class="setting-row"><label for="card-verification">Verification Token</label><input id="card-verification" type="password" maxlength="1024" autocomplete="new-password"></div>
+              <div class="setting-row"><label for="card-encrypt">Encrypt Key</label><input id="card-encrypt" type="password" maxlength="1024" autocomplete="new-password"></div>
+              <div class="setting-row" id="bootstrap-admin"><label for="admin-open-id">首位管理员 Open ID <small>选填</small></label><input id="admin-open-id" maxlength="256" type="text" placeholder="ou_…" spellcheck="false"></div>
+              <p class="hint" id="feishu-hint"></p>
+              <div class="setting-footer"><button class="primary" id="save-feishu" type="submit">验证并启用飞书</button></div>
+            </form>
+          </details>
+          <details id="member-settings" class="config-details" hidden><summary>成员与权限</summary>
+            <div id="member-list"></div>
+            <form id="member-form" autocomplete="off">
+              <label class="field-label" for="member-id">成员 Open ID</label><input id="member-id" type="text" required placeholder="ou_…" maxlength="256" spellcheck="false">
+              <fieldset class="member-roles"><legend class="field-label">工作台权限</legend>
+              <label><input name="member-role" value="editor" type="checkbox" checked> 编辑者</label><label><input name="member-role" value="reviewer" type="checkbox"> 审核员</label><label><input name="member-role" value="admin" type="checkbox"> 管理员</label></fieldset>
+              <label class="check-label"><input id="member-active" type="checkbox" checked><span>启用此成员</span></label>
+              <button type="submit" class="secondary action-end">保存成员权限</button>
+            </form>
+            <p class="feedback" id="member-status" role="status"></p>
+          </details>
+          <p id="feishu-status" class="feedback" role="status"></p>
+          <button type="button" class="secondary settings-retry" data-reload="feishu" hidden>重新读取飞书配置</button>
+        </section>
+        <section class="panel setting-panel" id="panel-accounts" role="tabpanel" aria-labelledby="tab-accounts" hidden>
+          <div class="settings-head"><div><h2>密码登录账号</h2><p>管理可使用账号密码登录工作台的成员。</p></div></div>
+          <div id="accounts-content">
+            <div class="action-row account-toolbar"><button type="button" class="primary" id="account-create">新建账号</button></div>
+            <ul class="password-accounts" id="accounts-list" aria-label="密码登录账号"></ul>
+          </div>
+          <p id="accounts-status" class="feedback" role="status"></p>
+          <button type="button" class="secondary settings-retry" data-reload="accounts" hidden>重新读取账号</button>
+          <dialog class="account-dialog" id="account-dialog" aria-labelledby="account-dialog-title">
+            <form id="account-form" method="post">
+              <h3 id="account-dialog-title">新建账号</h3>
+              <label for="manage-username">登录账号</label><input id="manage-username" autocomplete="off" spellcheck="false" autocapitalize="none" maxlength="64" pattern="[a-zA-Z0-9._\-]+" aria-describedby="manage-username-hint" required><small id="manage-username-hint">可用英文字母、数字、点、下划线和短横线。</small>
+              <label for="manage-password">密码</label><input id="manage-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" aria-describedby="manage-password-hint"><small id="manage-password-hint"></small>
+              <label for="manage-role">工作台权限</label><select id="manage-role"><option value="editor">编辑者</option><option value="admin">管理员</option></select>
+              <label class="check-label" for="manage-active"><input type="checkbox" id="manage-active" checked> 启用此账号</label>
+              <p id="account-form-status" class="feedback" role="status"></p>
+              <div class="action-row"><button class="secondary" type="button" id="account-cancel">取消</button><button class="primary" type="submit">保存账号</button></div>
+            </form>
+          </dialog>
+        </section>
+        <section class="panel setting-panel" id="panel-approval" role="tabpanel" aria-labelledby="tab-approval" hidden>
+          <div class="settings-head"><div><h2>技术审核发布</h2><p>编辑选择技术审核发布时，飞书会通知下方审批人。审批通过后，当前版本自动发布。</p></div></div>
+          <div id="approval-connection" class="approval-connection" hidden><p></p><a class="row-link action-end" href="#settings/feishu">配置飞书连接</a></div>
+          <form id="approval-form" autocomplete="off">
+            <div class="setting-row"><label for="approval-mode">多人审批方式</label><div>
+              <select id="approval-mode"><option value="any">或签 · 任意一人通过</option><option value="all">会签 · 全部人员通过</option></select>
+              <small>任一审批人选择不通过，草稿即退回修改。</small>
+            </div></div>
+            <div class="setting-row"><label for="approval-search">添加审批人</label><div>
+              <div class="approval-search"><input id="approval-search" type="search" placeholder="搜索飞书组织成员姓名" maxlength="100"><button type="button" class="secondary" id="approval-search-button">搜索</button></div>
+              <p class="feedback" role="status" id="approval-search-status"></p>
+              <a class="row-link action-end" href="/admin/auth/directory" id="approval-authorize" hidden>授权飞书通讯录</a>
+              <ul aria-label="搜索结果" class="people-list" id="approval-results"></ul>
+              <button type="button" class="text-button action-end" id="approval-more" hidden>更多结果</button>
+            </div></div>
+            <div class="setting-row"><span id="approval-selected-label">已选审批人</span><div>
+              <ul aria-labelledby="approval-selected-label" class="people-list" id="approval-selected"></ul>
+              <small id="approval-empty">尚未设置审批人。</small>
+            </div></div>
+            <div class="setting-footer"><button type="submit" class="primary" id="approval-save">保存审批流程</button></div>
+          </form>
+          <p id="approval-status" class="feedback" role="status"></p>
+          <button type="button" class="secondary settings-retry" data-reload="approval" hidden>重新读取审批流程</button>
+        </section>
+        <section class="panel setting-panel" id="panel-external" role="tabpanel" aria-labelledby="tab-external" hidden>
+          <div class="settings-head"><div><h2>默认跳转地址</h2><p>步骤按钮使用对应的系统默认地址。为单个按钮指定链接后，优先使用按钮链接。</p></div></div>
+          <form id="external-form" autocomplete="off">
+            <div class="setting-row"><label for="link-ticket">提交工单</label><input id="link-ticket" name="ticket" type="url" spellcheck="false" placeholder="https://"></div>
+            <div class="setting-row"><label for="link-store">查找门店</label><input id="link-store" name="store" type="url" spellcheck="false" placeholder="https://"></div>
+            <div class="setting-row"><label for="link-purchase">购买配件</label><input id="link-purchase" name="purchase" type="url" spellcheck="false" placeholder="https://"></div>
+            <p class="hint settings-field-note">填写正式的 HTTPS 地址。留空表示该入口没有系统默认地址。</p>
+            <div class="setting-footer"><button class="primary" type="submit">保存跳转配置</button></div>
+          </form>
+          <p id="external-status" class="feedback" role="status"></p>
+          <button type="button" class="secondary settings-retry" data-reload="external" hidden>重新读取跳转配置</button>
+        </section>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
+
+
+
+
