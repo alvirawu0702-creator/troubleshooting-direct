@@ -22,6 +22,7 @@ export async function runOne(db:Db, handle:Handler, kinds?:string[]): Promise<bo
   const token = randomUUID();
   const {rows} = await db.query(`UPDATE job SET state='running',token=$1,lease_until=now()+interval '120 seconds',attempts=attempts+1
     WHERE id=(SELECT id FROM job WHERE ($2::text[] IS NULL OR kind=ANY($2::text[]))
+    AND payload->>'runner' IS DISTINCT FROM 'workbench'
     AND ((state='queued' AND available_at<=now()) OR (state='running' AND lease_until<=now()))
     ORDER BY available_at,id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *`,[token,kinds ?? null]);
   if (!rows.length) return false;

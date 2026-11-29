@@ -14,10 +14,21 @@ function scope(q: Queryable['query']): Db {
   return db;
 }
 
-export async function openDb(url = process.env.DATABASE_URL, localPath?: string): Promise<Db> {
+export async function openDb(url = process.env.DATABASE_URL, localPath?: string, options?:{exclusiveAdmin:boolean}): Promise<Db> {
   if (url) {
     const { Pool } = await import('pg');
     const pool = new Pool({connectionString:url});
+    const lock=options?.exclusiveAdmin?await pool.connect():undefined;
+    if(lock) {
+      // Workbench restart recovery must only run once the previous runner has stopped.
+      const {rows}=await lock.query("SELECT pg_try_advisory_lock(hashtext('workbench/single-runner')) AS acquired");
+      if(!rows[0].acquired) {
+        lock.release();await pool.end();
+        throw new Error('另一工作台实例正在使用此资料库');
+      }
+      // The lock disappears when PostgreSQL drops this connection. Let the host restart this runner.
+      lock.on('error',()=>{console.error('workbench_database_lock_lost');process.exit(1);});
+    }
     return {
       query: async (sql, params) => {
         const r = await pool.query(sql, params);
@@ -36,7 +47,7 @@ export async function openDb(url = process.env.DATABASE_URL, localPath?: string)
         } catch (e) { await client.query('ROLLBACK'); throw e; }
         finally { client.release(); }
       },
-      close: () => pool.end(),
+      close: () => {lock?.release(true);return pool.end();},
     };
   }
   if (process.env.NODE_ENV === 'production') throw new Error('Production requires DATABASE_URL');

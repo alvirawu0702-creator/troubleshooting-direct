@@ -62,14 +62,14 @@ export function jobHandler(db:Db):Handler {
     }
   };
 }
-export async function poll(db:Db, signal:AbortSignal, handler:Handler=jobHandler(db)) {
+export async function poll(db:Db, signal:AbortSignal, handler:Handler=jobHandler(db), kinds?:string[]) {
   let nextCleanup=0;
   while (!signal.aborted) {
     if (Date.now()>=nextCleanup) {
       nextCleanup=Date.now()+3600000;
       await pruneEvents(db).catch(()=>console.error('event_retention_failed'));
     }
-    try { if (await runOne(db,handler)) continue; }
+    try { if (await runOne(db,handler,kinds)) continue; }
     catch { console.error('worker_poll_failed'); }
     await pause(500,undefined,{signal}).catch(()=>{});
   }

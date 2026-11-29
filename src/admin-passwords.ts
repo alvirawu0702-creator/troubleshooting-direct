@@ -34,9 +34,22 @@ function token(req:IncomingMessage,origin:string) {
   const value=req.headers.cookie?.split(';').map(v=>v.trim()).find(v=>v.startsWith(prefix))?.slice(prefix.length);
   return value && /^[A-Za-z0-9_-]{43}$/.test(value)?digest(value):undefined;
 }
-export async function createPasswordAccounts(db:Db) {
+export async function createPasswordAccounts(db:Db,hosted?:{initialPassword?:string}) {
   // Stable identity ensures the bootstrap is never recreated after renaming or disabling it.
-  await db.query("INSERT INTO admin_password_accounts(id,username,role,verifier,bootstrap) VALUES($1,'admin','admin',$2,true) ON CONFLICT DO NOTHING",[bootstrapId,bootstrapVerifier]);
+  if(hosted) {
+    await db.tx(async tx=>{
+      await tx.query("SELECT pg_advisory_xact_lock(hashtext('workspace-password-accounts'))");
+      const {rows:[existing]}=await tx.query('SELECT bootstrap,active FROM admin_password_accounts WHERE id=$1 FOR UPDATE',[bootstrapId]);
+      if(existing && (!existing.bootstrap || !existing.active))return;
+      const secret=hosted.initialPassword;
+      expect(typeof secret==='string' && secret.length>=16 && secret.length<=128,500,'首次部署请设置 16 至 128 个字符的 ADMIN_INITIAL_PASSWORD');
+      const salt=randomBytes(16).toString('hex'),verifier=salt+':'+(await hash(secret,salt)).toString('hex');
+      if(existing) {
+        await tx.query('UPDATE admin_password_accounts SET verifier=$2,bootstrap=false WHERE id=$1',[bootstrapId,verifier]);
+        await tx.query('DELETE FROM admin_password_sessions WHERE account_id=$1',[bootstrapId]);
+      } else await tx.query("INSERT INTO admin_password_accounts(id,username,role,verifier) VALUES($1,'admin','admin',$2)",[bootstrapId,verifier]);
+    });
+  } else await db.query("INSERT INTO admin_password_accounts(id,username,role,verifier,bootstrap) VALUES($1,'admin','admin',$2,true) ON CONFLICT DO NOTHING",[bootstrapId,bootstrapVerifier]);
   const attempts=new Map<string,{until:number;count:number}>();
   let pending=0;
   async function login(req:IncomingMessage,input:Record<string,unknown>,origin:string,tenant:string) {

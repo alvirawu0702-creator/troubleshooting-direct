@@ -1,0 +1,11 @@
+**
+!Dockerfile
+!docker-entrypoint.sh
+!package.json
+!package-lock.json
+!admin/
+!admin/**
+!sql/
+!sql/**
+!src/
+!src/**

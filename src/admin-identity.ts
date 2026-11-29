@@ -7,7 +7,7 @@ import {rememberApprovalCandidates} from './admin-approval-settings.ts';
 import type {Db} from './db.ts';
 import {expect,HttpError} from './errors.ts';
 
-type Options={localOrigin:string;directory:string;env?:NodeJS.ProcessEnv;transport?:typeof fetch};
+type Options={localOrigin:string;publicOrigin?:string;directory:string;env?:NodeJS.ProcessEnv;transport?:typeof fetch};
 type Config={appId:string;appSecret:string;tenantKey:string;origin:string;adminOpenId:string;verificationToken?:string;encryptKey?:string};
 type Actor=Principal & {tenant:string};
 type Mode='local'|'feishu'|'incomplete';
@@ -42,24 +42,28 @@ export async function createAdminIdentity(db:Db,options:Options) {
   const loopback=new URL(options.localOrigin);
   const localOrigin=loopback.origin;
   expect(loopback.protocol==='http:' && loopback.hostname==='127.0.0.1' && loopback.href===localOrigin+'/',500,'本机后台地址配置无效');
+  const publicOrigin=options.publicOrigin;
+  if(publicOrigin)expect(validOrigin(publicOrigin,'') && publicOrigin.startsWith('https://'),500,'生产后台需要完整的 HTTPS 公网地址');
+  const defaultOrigin=publicOrigin || localOrigin;
   const env=options.env ?? process.env;
   const environmentConfig:Config={appId:env.FEISHU_APP_ID||'',appSecret:env.FEISHU_APP_SECRET||'',
     tenantKey:env.FEISHU_TENANT_KEY||'',origin:env.APP_ORIGIN||'',adminOpenId:env.FEISHU_ADMIN_OPEN_ID||'',
     verificationToken:env.FEISHU_VERIFICATION_TOKEN||'',encryptKey:env.FEISHU_ENCRYPT_KEY||''};
   const managedBy=[environmentConfig.appId,environmentConfig.appSecret,environmentConfig.tenantKey,
-    environmentConfig.origin,environmentConfig.adminOpenId].some(Boolean) ? 'environment' : 'local';
+    publicOrigin?'':environmentConfig.origin,environmentConfig.adminOpenId].some(Boolean) ? 'environment' : 'local';
   // A login-only loopback installation needs no domain. Other HTTP origins are rejected.
-  if (!environmentConfig.origin) environmentConfig.origin=localOrigin;
+  if (publicOrigin || !environmentConfig.origin) environmentConfig.origin=defaultOrigin;
   const storage=openAdminSettings(directory);
   const saved=storage.readSecret<Config>('feishu');
   let config=managedBy==='environment' ? environmentConfig : saved;
+  if(publicOrigin && config)config={...config,origin:publicOrigin};
   // Optional event keys can be provisioned independently of an existing local OAuth binding.
   if (managedBy==='local' && config) config={...config,verificationToken:config.verificationToken || env.FEISHU_VERIFICATION_TOKEN,
     encryptKey:config.encryptKey || env.FEISHU_ENCRYPT_KEY};
   let mode:Mode='incomplete';
   let auth:ReturnType<typeof createAuth>|undefined;
   let missing:string[]=[];
-  const passwords=await createPasswordAccounts(db);
+  const passwords=await createPasswordAccounts(db,publicOrigin?{initialPassword:env.ADMIN_INITIAL_PASSWORD}:undefined);
   const pairingCookie='flow_admin_pair_'+(loopback.port || '80');
   const nonce=()=>randomBytes(32).toString('base64url');
   const cookieFor=(value:string,seconds:number)=>pairingCookie+'='+value+'; Path=/admin/; HttpOnly; SameSite=Lax; Max-Age='+seconds;
@@ -115,6 +119,10 @@ export async function createAdminIdentity(db:Db,options:Options) {
 
   function checkHost(req:IncomingMessage) {
     const host=req.headers.host;
+    if(publicOrigin) {
+      expect(host===new URL(publicOrigin).host,403,'后台访问地址不匹配');
+      return;
+    }
     const primary=auth && config ? new URL(config.origin).host : null;
     const path=req.url?.split('?')[0];
     if (pairing && pairing.expires>Date.now() && [startPath,callback].includes(path ?? '') &&
@@ -124,7 +132,7 @@ export async function createAdminIdentity(db:Db,options:Options) {
       !req.headers['x-forwarded-proto'],403,'请在本机浏览器进入后台完成飞书配置');
   }
   const tenant=()=>mode==='feishu'?config!.tenantKey:pinned?.tenant_key??localTenant;
-  const originFor=(req:IncomingMessage)=>req.headers.host===loopback.host?localOrigin:config!.origin;
+  const originFor=(req:IncomingMessage)=>publicOrigin || (req.headers.host===loopback.host?localOrigin:config!.origin);
   async function loginPassword(req:IncomingMessage,res:ServerResponse,body:Record<string,unknown>) {
     checkHost(req);
     const session=await passwords.login(req,body,originFor(req),tenant());
@@ -163,7 +171,7 @@ export async function createAdminIdentity(db:Db,options:Options) {
     return actor;
   }
   function settings() {
-    const origin=config?.origin || localOrigin;
+    const origin=config?.origin || defaultOrigin;
     return {mode,configured:mode==='feishu',appId:config?.appId || '',tenantKey:config?.tenantKey || '',origin,redirectUri:origin+callback,
       hasAppSecret:!!config?.appSecret,hasVerificationToken:!!config?.verificationToken,hasEncryptKey:!!config?.encryptKey,managedBy,missing};
   }
@@ -183,11 +191,12 @@ export async function createAdminIdentity(db:Db,options:Options) {
   async function configure(body:Record<string,unknown>,actor:Actor,req:IncomingMessage,res:ServerResponse) {
     expect(managedBy==='local',409,'飞书设置由服务端环境管理');
     const field=(key:string)=>typeof body[key]==='string' ? (body[key] as string).trim() : '';
-    const next:Config={appId:field('appId'),tenantKey:field('tenantKey'),origin:field('origin') || localOrigin,
+    const next:Config={appId:field('appId'),tenantKey:field('tenantKey'),origin:field('origin') || defaultOrigin,
       appSecret:field('appSecret') || config?.appSecret || '',adminOpenId:field('adminOpenId'),
       verificationToken:field('verificationToken') || config?.verificationToken || env.FEISHU_VERIFICATION_TOKEN || '',
       encryptKey:field('encryptKey') || config?.encryptKey || env.FEISHU_ENCRYPT_KEY || ''};
     const problems=configProblems(next,localOrigin);
+    if(publicOrigin)expect(next.origin===publicOrigin,422,'后台访问地址须与生产域名一致');
     expect(!problems.length,422,'请检查'+problems.join('、'));
     if (auth && config) {
       expect(next.appId===config.appId && next.tenantKey===config.tenantKey,409,'此工作区已绑定其他飞书租户或应用');
@@ -202,7 +211,7 @@ export async function createAdminIdentity(db:Db,options:Options) {
       return settings();
     }
     // Pair at the browser origin that submitted the configuration, including an already-bound HTTPS console.
-    const sourceOrigin=auth && config ? config.origin : localOrigin;
+    const sourceOrigin=auth && config ? config.origin : defaultOrigin;
     expect(req.headers.origin===sourceOrigin,403,'配置请求来源无效');
     expect(!pairing || pairing.expires<=Date.now() || isPairedBrowser(req,pairing.browser),409,'另一浏览器正在验证飞书配置，请稍后重试');
     const current:Pairing={browser:nonce(),actor,config:next,auth:service(next),handoff:'',state:'',receipt:'',verifiedId:'',expires:Date.now()+600000};
@@ -215,7 +224,7 @@ export async function createAdminIdentity(db:Db,options:Options) {
   async function verify(req:IncomingMessage,res:ServerResponse,url:URL) {
     const path=url.pathname;
     const p=pairing;
-    const sourceOrigin=auth && config ? config.origin : localOrigin;
+    const sourceOrigin=auth && config ? config.origin : defaultOrigin;
     const redirect=(location:string)=>res.writeHead(302,{Location:location}).end();
     const back=(reason:string)=>redirect(sourceOrigin+'/admin/?setup='+reason+'#settings');
     if (!p || p.expires<=Date.now()) {back('expired');return;}

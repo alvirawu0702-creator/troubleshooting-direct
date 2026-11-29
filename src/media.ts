@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { promises as fs } from 'node:fs'
-import { resolve, dirname } from 'node:path'
+import { resolve, dirname, isAbsolute } from 'node:path'
 import { lookup } from 'node:dns/promises'
 import http from 'node:http'
 import https from 'node:https'
@@ -32,7 +32,7 @@ export async function storeObject(partition: 'source'|'internal'|'owner', bytes:
     const {sdk,client} = await s3()
     await client.send(new sdk.PutObjectCommand({Bucket:process.env.S3_BUCKET, Key:key, Body:bytes}))
   } else {
-    if (process.env.NODE_ENV === 'production') throw fault(503, '请配置私有 S3 存储')
+    if (process.env.NODE_ENV === 'production' && !isAbsolute(process.env.OBJECT_DIR || '')) throw fault(503, '请配置私有 S3 存储或持久卷目录')
     const path = resolve(process.env.OBJECT_DIR || '.data/objects',key)
     await fs.mkdir(dirname(path),{recursive:true})
     const tmp = path+'.'+randomUUID()+'.tmp'
@@ -52,7 +52,7 @@ export async function loadObject(key: string, hash: string) {
     if (!res.Body || !res.ContentLength || res.ContentLength > MAX_MEDIA) throw fault(503,'对象不可用')
     bytes=Buffer.from(await res.Body.transformToByteArray())
   } else {
-    if (process.env.NODE_ENV === 'production') throw fault(503,'私有存储未配置')
+    if (process.env.NODE_ENV === 'production' && !isAbsolute(process.env.OBJECT_DIR || '')) throw fault(503,'私有存储未配置')
     const path=resolve(process.env.OBJECT_DIR || '.data/objects',key)
     if ((await fs.stat(path)).size > MAX_MEDIA) throw fault(503,'对象超出读取限制')
     bytes=await fs.readFile(path)

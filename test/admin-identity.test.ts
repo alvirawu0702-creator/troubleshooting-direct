@@ -30,6 +30,30 @@ async function signPassword(identity:Identity,body=bootstrapLogin,origin=localOr
   const next=request('GET',{host:new URL(origin).host,cookie});
   return {cookie,session:await identity.session(next,responseFor(next))};
 }
+test('生产域名在配置飞书前可用独立管理员登录，重复部署保留已设密码',async t=>{
+  const {db,directory}=await fixture(t),publicOrigin='https://workbench.up.railway.app';
+  const options={directory,localOrigin,publicOrigin,env:{APP_ORIGIN:publicOrigin}};
+  await assert.rejects(createAdminIdentity(db,options),/ADMIN_INITIAL_PASSWORD/);
+  const login={username:'admin',password:bootstrapLogin.password+'-hosted'};
+  const identity=await createAdminIdentity(db,{...options,env:{...options.env,ADMIN_INITIAL_PASSWORD:login.password}});
+  const {session,cookie}=await signPassword(identity,login,publicOrigin);
+  assert.ok(session.canManage);assert.equal(session.loginUrl,null);
+  assert.ok(cookie.startsWith('__Host-flow-password='));
+  assert.equal(identity.settings().managedBy,'local');
+  assert.equal(identity.settings().redirectUri,publicOrigin+'/admin/auth/callback');
+  const headers={host:new URL(publicOrigin).host,cookie,origin:publicOrigin,'x-csrf-token':session.csrf!,'x-forwarded-proto':'https'};
+  const req=request('POST',headers),actor=await identity.authorize(req,['admin'],true);
+  await assert.rejects(identity.authorize(request('POST',{...headers,origin:'https://other.example'}),['admin'],true),{status:403});
+  assert.throws(()=>identity.checkHost(request('GET',{'x-forwarded-host':headers.host})),{status:403});
+  const next={appId:'cli_demo',tenantKey:'test-org',appSecret:'fixture',origin:publicOrigin};
+  assert.equal((await identity.configure(next,actor,req,responseFor(req)) as any).verificationUrl,publicOrigin+'/admin/auth/verify');
+  await assert.rejects(identity.configure({...next,origin:'https://other.example'},actor,req,responseFor(req)),{status:422});
+  const updated={username:'admin',password:bootstrapLogin.password+'-rotated'};
+  await identity.saveAccount(actor,actor.id,{password:updated.password});
+  const reopened=await createAdminIdentity(db,options);
+  await assert.rejects(signPassword(reopened,login,publicOrigin),{status:401});
+  assert.ok((await signPassword(reopened,updated,publicOrigin)).session.canManage);
+});
 test('密码账号独立鉴权：首次本机登录、改密、管理角色、撤销会话及公网 HTTPS 登录',async t=>{
   const {db,directory}=await fixture(t);
   const webOrigin='https://console.example';

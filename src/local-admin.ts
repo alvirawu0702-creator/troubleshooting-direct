@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import {createServer, type IncomingMessage, type ServerResponse} from 'node:http';
 import {mkdir, readFile, readdir, realpath} from 'node:fs/promises';
 import {createServer as createLock} from 'node:net';
-import {resolve} from 'node:path';
+import {isAbsolute,resolve} from 'node:path';
 import {migrate, openDb, type Db} from './db.ts';
 import {expect, HttpError} from './errors.ts';
 import {one,reviewArticleGraph} from './flows.ts';
@@ -27,15 +27,23 @@ import {api} from './api.ts';
 import {seriesCatalog} from './field-guide-series.ts';
 import {pollFieldGuide,publishStatus} from './field-guide-publisher.ts';
 import {listSourceMedia,draftMedia,approveSourceMedia} from './admin-source-media.ts';
+import {jobHandler,poll} from './tasks.ts';
 
-if (process.env.NODE_ENV==='production') throw new Error('本机配置后台仅在本地开发模式运行');
-const port=Number(process.env.ADMIN_PORT || 3002);
+const hosted=process.env.NODE_ENV==='production';
+const port=Number((hosted?process.env.PORT:process.env.ADMIN_PORT) || 3002);
 expect(Number.isInteger(port) && port>0 && port<=65535,422,'后台端口无效');
 const host='127.0.0.1:'+port;
-const origin='http://'+host;
-const directory=resolve(process.env.LOCAL_ADMIN_DATA_DIR || '.data/local-admin');
+const localOrigin='http://'+host;
+const origin=hosted?(process.env.APP_ORIGIN || (process.env.RAILWAY_PUBLIC_DOMAIN?'https://'+process.env.RAILWAY_PUBLIC_DOMAIN:'')):localOrigin;
+const volume=process.env.RAILWAY_VOLUME_MOUNT_PATH || process.env.LOCAL_ADMIN_DATA_DIR;
+if(hosted) {
+  expect(origin.startsWith('https://') && new URL(origin).origin===origin,500,'请设置 APP_ORIGIN 或生成 Railway 公网域名');
+  expect(isAbsolute(volume || '') && (!process.env.RAILWAY_ENVIRONMENT_ID || process.env.RAILWAY_VOLUME_MOUNT_PATH),500,'生产后台需要挂载持久卷');
+  expect(process.env.DATABASE_URL,500,'生产后台需要配置 DATABASE_URL');
+}
+const directory=resolve((hosted?volume:process.env.LOCAL_ADMIN_DATA_DIR) || '.data/local-admin');
 process.env.OBJECT_DIR=resolve(directory,'objects');
-delete process.env.S3_BUCKET;
+if(!hosted)delete process.env.S3_BUCKET;
 let settings:ReturnType<typeof openAdminSettings>;
 let identity:Awaited<ReturnType<typeof createAdminIdentity>>;
 let generations:Awaited<ReturnType<typeof initializeAdminGenerations>>;
@@ -86,7 +94,7 @@ async function completeImport(db:Db,jobId:string,editor:Editor) {
   }
 }
 const workspaceLock=createLock(socket=>socket.destroy());
-async function initialize() {
+async function workspaceDb() {
   await mkdir(directory,{recursive:true,mode:0o700});
   const canonical=await realpath(directory);
   const lockName='flow-authoring-'+createHash('sha256').update(process.platform==='win32'?canonical.toLowerCase():canonical).digest('hex').slice(0,32);
@@ -96,6 +104,7 @@ async function initialize() {
     workspaceLock.once('error',fail);
     workspaceLock.listen(lockPath,()=>{workspaceLock.removeListener('error',fail);done();});
   });
+  if(hosted)return openDb(process.env.DATABASE_URL,undefined,{exclusiveAdmin:true});
   // Reuse an existing installation in place, including the previous per-port layout.
   const dirs=(await readdir(directory,{withFileTypes:true})).filter(entry=>entry.isDirectory()).map(entry=>entry.name);
   const existing=dirs.filter(name=>name==='database' || /^pg-\d+$/.test(name));
@@ -105,14 +114,19 @@ async function initialize() {
     database='pg-'+port;
     expect(existing.includes(database),409,'检测到多个旧资料库，请用 LOCAL_ADMIN_DB_NAME 指定要打开的库');
   } else database=existing[0] || 'database';
-  const db=await openDb('',resolve(directory,database));
+  return openDb('',resolve(directory,database));
+}
+async function initialize() {
+  const db=await workspaceDb();
   await migrate(db);
   settings=openAdminSettings(directory);
-  identity=await createAdminIdentity(db,{localOrigin:origin,directory});
+  identity=await createAdminIdentity(db,{localOrigin,publicOrigin:hosted?origin:undefined,directory});
   await initializeLibrary(db);
   await initializeKnowledge(db);
   generations=await initializeAdminGenerations(db,settings);
-  reviewWorker=Promise.all([pollAdminReviewJobs(db,reviewStop.signal,identity.notificationConfig),pollFieldGuide(db,settings,reviewStop.signal)]).then(()=>{});
+  const workers=[pollAdminReviewJobs(db,reviewStop.signal,identity.notificationConfig),pollFieldGuide(db,settings,reviewStop.signal)];
+  if(hosted)workers.push(poll(db,reviewStop.signal,jobHandler(db),['import','model','purge']));
+  reviewWorker=Promise.all(workers).then(()=>{});
   return db;
 }
 const files:Record<string,[string,string]>={
@@ -132,6 +146,7 @@ const files:Record<string,[string,string]>={
 };
 let ready:Promise<Db>;
 let publicRouter:ReturnType<typeof api>|undefined;
+let apiCredentials:{appId:string;appSecret:string;tenantKey:string}|undefined;
 async function serve(req:IncomingMessage,res:ServerResponse) {
   res.setHeader('Cache-Control','no-store');
   res.setHeader('X-Content-Type-Options','nosniff');
@@ -139,12 +154,20 @@ async function serve(req:IncomingMessage,res:ServerResponse) {
   res.setHeader('Cross-Origin-Resource-Policy','same-origin');
   res.setHeader('Content-Security-Policy',`default-src 'self'; img-src 'self' https:; media-src 'self' https:; frame-src ${videoFrameSources}; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`);
   const db=await ready;
+  if(req.method==='GET' && req.url==='/healthz') {
+    await db.query('SELECT 1');
+    return send(res,{status:'ok'});
+  }
   identity.checkHost(req);
   const url=new URL(req.url || '/',origin);
   const path=url.pathname;
   if(path==='/admin/feishu/card-callback') return handleFeishuReviewCallback(db,identity.notificationConfig(),req,res);
-  if(path.startsWith('/api/public/')) {
-    publicRouter??=api(db,{appId:'',appSecret:'',tenantKey:'',origin,redirectUri:origin+'/api/auth/callback'});
+  if(path.startsWith('/api/public/') || (hosted && (path.startsWith('/api/') || path==='/health'))) {
+    const cfg=hosted?identity.notificationConfig():undefined;
+    if(!publicRouter || apiCredentials?.appId!==cfg?.appId || apiCredentials?.appSecret!==cfg?.appSecret || apiCredentials?.tenantKey!==cfg?.tenantKey) {
+      publicRouter=api(db,{appId:cfg?.appId||'',appSecret:cfg?.appSecret||'',tenantKey:cfg?.tenantKey||'',origin,redirectUri:origin+'/api/auth/callback'});
+      apiCredentials=cfg;
+    }
     publicRouter.emit('request',req,res);
     return;
   }
@@ -251,7 +274,9 @@ async function serve(req:IncomingMessage,res:ServerResponse) {
     if(prepare){
       const source=await db.tx(async tx=>{
         await requireRole(tx,editor.tenant,editor.id,['editor','admin']);
-        return prepareImportForGeneration(tx,prepare[1],editor.id);
+        const result=await prepareImportForGeneration(tx,prepare[1],editor.id);
+        if(result.jobId)await tx.query(`UPDATE job SET payload=payload||'{"runner":"workbench"}'::jsonb WHERE id=$1`,[result.jobId]);
+        return result;
       });
       if(source.jobId) await completeImport(db,source.jobId,editor);
       return send(res,await publicSource(db,source.id));
@@ -270,7 +295,9 @@ async function serve(req:IncomingMessage,res:ServerResponse) {
     if(path==='/admin/api/imports'){
       const imported=await db.tx(async tx=>{
         await requireRole(tx,editor.tenant,editor.id,['editor','admin']);
-        return createImport(tx,editor.id,body);
+        const result=await createImport(tx,editor.id,body);
+        await tx.query(`UPDATE job SET payload=payload||'{"runner":"workbench"}'::jsonb WHERE id=$1`,[result.jobId]);
+        return result;
       });
       await completeImport(db,imported.jobId,editor);
       return send(res,await publicSource(db,imported.id));
@@ -288,7 +315,7 @@ const server=createServer({requestTimeout:120000,headersTimeout:10000},(req,res)
       details:error instanceof HttpError && (status===422 || status===409) ? error.details : undefined}));
   });
 });
-server.listen(port,'127.0.0.1',()=>{
+server.listen(port,hosted?'0.0.0.0':'127.0.0.1',()=>{
   ready=initialize();
   ready.then(()=>console.log('排障流配置后台 '+origin+'/admin/')).catch((error)=>{
     console.error(error instanceof HttpError ? error.message : error.code==='EADDRINUSE'?'此资料库已在另一个后台打开':'后台初始化失败，请检查数据目录权限及配置。');

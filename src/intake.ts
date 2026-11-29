@@ -187,7 +187,7 @@ export async function queueFullDocumentModel(db:Db,id:string,actor:string,reques
       ON CONFLICT(import_id,created_by,request_key) DO UPDATE SET request_key=excluded.request_key
       RETURNING id,full_document_config`,[randomUUID(),id,settingsVersion,actor,requestKey,VISUAL_TEMPLATE])
     expect(generation.full_document_config===settingsVersion,409,'此生成请求已绑定其他输入范围或模型配置，请重新生成')
-    return {id:generation.id,jobId:await enqueue(tx,'model',generation.id,{id:generation.id})}
+    return {id:generation.id,jobId:await enqueue(tx,'model',generation.id,{id:generation.id,runner:'workbench'})}
   })
 }
 
