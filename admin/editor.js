@@ -331,6 +331,16 @@ export function renderEditor(container, initial, onSave, editorOptions={}) {
     box.append(text('p','原文依据待核对。核对这项内容后，可记录判断依据。','de-hint'),entry,apply);
     return box;
   }
+  function canMarkUnsuccessful(step) {
+    return ['step','stop'].includes(step.kind) && !step.actions?.some(action=>['continue','resolved'].includes(action.type));
+  }
+  function updateOutcomeField(step,select) {
+    const available=canMarkUnsuccessful(step);
+    if (!available) delete step.analyticsOutcome;
+    select.closest('label').hidden=!available;
+    select.disabled=!editable || !available;
+    select.value=step.analyticsOutcome || '';
+  }
   function drawStep(step) {
     detail.replaceChildren();
     if (!step) { detail.append(text('h2','步骤配置'),text('p','添加步骤后可在这里编辑内容。','de-hint')); return; }
@@ -405,6 +415,14 @@ export function renderEditor(container, initial, onSave, editorOptions={}) {
       },{choices:kinds}),
       field('操作范围',step.scope,update('scope'),{choices:[['general','通用'],['restricted','受限操作（显示风险提示）']]}),
       field('安全提示',step.safety,update('safety'),{multiline:true,rows:2}));
+    const outcome=field('到达本步骤时，如何计入路径分析',step.analyticsOutcome || '',value=>{
+      if(value==='unsuccessful') step.analyticsOutcome=value; else delete step.analyticsOutcome;
+      change();
+    },{choices:[['','不标记结果'],['unsuccessful','计为未自助成功']]});
+    const outcomeSelect=outcome.querySelector('select');
+    outcomeSelect.dataset.analyticsOutcome='true';
+    updateOutcomeField(step,outcomeSelect);
+    attrForm.append(outcome);
     attributes.append(attrForm,advancedAttributes(step));
     detail.append(attributes);
     if (editorOptions.stepButtons || step.kind==='step') drawButtons(step);
@@ -461,6 +479,8 @@ export function renderEditor(container, initial, onSave, editorOptions={}) {
     function commitButtons() {
       step.actions=actions;
       if(editorOptions.stepButtons) step.customButtons=true;
+      const outcomeSelect=detail.querySelector('[data-analytics-outcome]');
+      if(outcomeSelect) updateOutcomeField(step,outcomeSelect);
       change();
     }
     const add=button('添加按钮',()=>{

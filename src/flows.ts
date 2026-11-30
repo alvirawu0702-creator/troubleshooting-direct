@@ -4,7 +4,7 @@ import type { Db } from './db.ts';
 import { enqueue } from './jobs.ts';
 import { requireRole } from './auth.ts';
 import { expect, HttpError, nonempty } from './errors.ts';
-import { preflight, publicSummary, engineerView, resolveStepWithMedia } from './graph.ts';
+import { preflight, publicSummary, engineerView, resolveStepWithMedia, validAnalyticsOutcome } from './graph.ts';
 import {normalizeSeriesCodes} from './field-guide-series.ts';
 import type { FlowGraph } from './graph.ts';
 import { readBlocks } from './intake.ts';
@@ -128,6 +128,7 @@ export async function saveDraft(db:Db,id:string,body:any,actor:string,tenant:str
     expect(d.state==='editing' && d.revision===body.revision,409,'修订号或草稿状态已变化，请重新载入');
     await requireCurrentEditBase(tx,d,tenant);
     const graph=attributeEdits(body.graph,d.graph,actor);
+    if(Array.isArray(graph.steps)) expect(graph.steps.every((s:any)=>!s || validAnalyticsOutcome(s)),422,'未自助成功标记仅适用于没有后续排障步骤的明确终点。');
     // Older API clients send only the edited title. A submitted name already
     // present on the snapshot or the knowledge article still counts as inherited.
     const renamed = graph.customTitle===true || (graph.customTitle===undefined &&

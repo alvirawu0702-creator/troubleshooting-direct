@@ -1,6 +1,6 @@
 import {inheritedTitleJoin} from './flow-title.ts';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, timingSafeEqual, createHash } from 'node:crypto';
 import type { Db } from './db.ts';
 import { createAuth, type AuthConfig, type Principal } from './auth.ts';
 import { ingestEvents, report } from './analytics.ts';
@@ -31,6 +31,15 @@ async function readBody(req:IncomingMessage,limit:number) {
   catch { throw new HttpError(400,'无效 JSON'); }
   expect(result && typeof result==='object' && !Array.isArray(result),422,'请求体必须是对象');
   return result;
+}
+function eventSource(req:IncomingMessage) {
+  const configured=process.env.FIELD_GUIDE_ANALYTICS_PROXY_KEY;
+  const presented=req.headers['x-field-guide-proxy-key'],client=req.headers['x-field-guide-client'];
+  if(configured && typeof presented==='string' && typeof client==='string' && /^[a-f0-9]{64}$/.test(client)) {
+    const hash=(s:string)=>createHash('sha256').update(s).digest();
+    if(timingSafeEqual(hash(configured),hash(presented))) return 'field-guide/'+client;
+  }
+  return req.socket.remoteAddress ?? 'unknown';
 }
 function binary(res:ServerResponse,bytes:Buffer,mime:string) {
   res.setHeader('Content-Type',mime);
@@ -150,7 +159,7 @@ export function api(db:Db,config:AuthConfig,transport?:typeof fetch) {
     const m=await readMedia(db,p.asset,false);binary(res,m.bytes,m.mime);
   });
   pub('POST','/api/events',({req,body})=>ingestEvents(db,body,{
-    clientKey:req.socket.remoteAddress??'unknown',
+    clientKey:eventSource(req),
     loadRelease:async id=>{const r=await readable(db,id);return {flowId:r.flow_id,graph:r.graph};},
     resolve:(graph,answers)=>resolveGraph(db,graph,answers)
   }));

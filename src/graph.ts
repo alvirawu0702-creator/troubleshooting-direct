@@ -45,6 +45,8 @@ export interface Step {
   supplements?: Supplement[];
   /** An editor explicitly configured this footer, including intentionally removing all buttons. */
   customButtons?: boolean;
+  /** Explicit, versioned business outcome for a terminal instruction. */
+  analyticsOutcome?: 'unsuccessful';
   actions: Action[];
 }
 export interface FlowGraph {
@@ -80,6 +82,12 @@ export interface OwnerView {
   linkState?:ServiceState;
   /** Keep only this many answers when a previously passed media gate becomes unavailable. */
   acceptedAnswers?: number;
+  analyticsOutcome?: 'unsuccessful';
+}
+export function validAnalyticsOutcome(step:{kind?:unknown;analyticsOutcome?:unknown;actions?:unknown}) {
+  return step.analyticsOutcome===undefined || (step.analyticsOutcome==='unsuccessful' &&
+    (step.kind==='step' || step.kind==='stop') && Array.isArray(step.actions) &&
+    step.actions.every(action=>action && ['purchase','ticket','store'].includes(action.type)));
 }
 const MAX_STEPS = 512;
 const MAX_STATES = 8192;
@@ -207,7 +215,8 @@ function* present(g: FlowGraph, steps: Map<string, Step>, s: Step, facts: Map<st
   const risk=s.actor==="professional" || s.scope==="restricted" ? {professionalRisk:true as const} : {};
   const legacyStop=s.kind==="stop" && !s.customButtons && !s.actions.length;
   const unfinishedProfessional=s.kind==="step" && risk.professionalRisk && !s.customButtons && !s.actions.length;
-  if (legacyStop || unfinishedProfessional) return {...stop(g, s, true),media,supplements,...layout,...risk,safety:s.safety,question:s.question,phase:s.phase};
+  const explicitOutcome=s.analyticsOutcome==='unsuccessful' ? {analyticsOutcome:s.analyticsOutcome} : {};
+  if (legacyStop || unfinishedProfessional) return {...stop(g, s, true),...explicitOutcome,media,supplements,...layout,...risk,safety:s.safety,question:s.question,phase:s.phase};
   const actions: OwnerView["actions"] = [];
   const purchases: OwnerView["actions"] = [];
   for (const a of s.actions) {
@@ -221,8 +230,8 @@ function* present(g: FlowGraph, steps: Map<string, Step>, s: Step, facts: Map<st
       purchases.push(item);
     } else actions.push(item);
   }
-  if (s.kind === "step" && !actions.length && !configuredWithoutTransition(s)) return stop(g, s);
-  return { kind: s.kind, stepId: s.id, title: s.title, body: s.body,...layout,...risk,
+  if (s.kind === "step" && !actions.length && !configuredWithoutTransition(s)) return {...stop(g, s),...explicitOutcome};
+  return { kind: s.kind, stepId: s.id, title: s.title, body: s.body,...layout,...risk,...explicitOutcome,
     question: s.question, safety: s.safety, phase: s.phase, actions: actions.concat(purchases),
     supplements,media
   };
@@ -326,6 +335,7 @@ export function engineerView(g: FlowGraph): FlowGraph {
         id:s.id, kind:s.kind, actor:s.actor, scope:s.scope, title:s.title, body:s.body,
         ...(s.bodyLayout && {bodyLayout:getBodyLayout(s)}),
         ...(s.customButtons && {customButtons:true}),
+        ...(s.analyticsOutcome==='unsuccessful' && {analyticsOutcome:s.analyticsOutcome}),
         question:s.question, phase:s.phase, safety:s.safety, evidence:evidence(s.evidence),
         requires:s.requires && {...s.requires}, stopWhen:s.stopWhen && {...s.stopWhen},
         end:s.end && {approved:s.end.approved, requires:{...s.end.requires}, evidence:evidence(s.end.evidence)},
@@ -372,6 +382,7 @@ export function preflight(value: unknown, sourceBlocks?: readonly SourceBlock[],
         || (!playbackOnly && !evidenceOK(s.end.evidence, blocks)) || !factsOK(s.end.requires, false)
         || !Object.keys(s.end.requires).length)) add("end", "已解决终点需要核准的结束依据和必要事实。", key);
     if (s.end !== undefined && s.kind !== "resolved") add("end", "结束规则只应位于已解决终点。", key);
+    if (s.analyticsOutcome!==undefined && !validAnalyticsOutcome(s)) add('analytics_outcome','未自助成功标记仅适用于没有后续排障步骤的明确终点。',key);
     if (s.media !== undefined && (!Array.isArray(s.media) || s.media.some(m =>
       !isObject(m) || !id(m.assetId) || typeof m.required !== "boolean" || !hasText(m.alt)
       || !validCover(m) || (m.kind!==undefined && !member(m.kind,["image","video"]))

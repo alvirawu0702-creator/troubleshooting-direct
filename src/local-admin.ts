@@ -25,6 +25,7 @@ import {createAdminIdentity} from './admin-identity.ts';
 import {openAdminSettings} from './admin-settings.ts';
 import {requireRole} from './auth.ts';
 import {api} from './api.ts';
+import {pathCatalog,pathReport} from './path-report.ts';
 import {seriesCatalog} from './field-guide-series.ts';
 import {initializeHostedPublisher,pollFieldGuide,publishStatus} from './field-guide-publisher.ts';
 import {listSourceMedia,draftMedia,approveSourceMedia} from './admin-source-media.ts';
@@ -145,6 +146,10 @@ const files:Record<string,[string,string]>={
   '/admin/service-links.js':['service-links.js','text/javascript'],
   '/admin/flow-canvas.css':['flow-canvas.css','text/css'],
   '/admin/workflow-canvas.js':['workflow-canvas.js','text/javascript'], '/admin/workflow-canvas.css':['workflow-canvas.css','text/css'],
+  '/admin/path-analysis.js':['path-analysis.js','text/javascript'],
+  '/admin/path-overview.js':['path-overview.js','text/javascript'],
+  '/admin/path-analysis.css':['path-analysis.css','text/css'],
+  '/admin/segway-ninebot-logo.jpg':['segway-ninebot-logo.jpg','image/jpeg'],
   '/admin/workflow-preview.js':['workflow-preview.js','text/javascript'],
 };
 let ready:Promise<Db>;
@@ -169,7 +174,7 @@ async function serve(req:IncomingMessage,res:ServerResponse) {
     return send(res,publicPairing);
   }
   if(path==='/admin/feishu/card-callback') return handleFeishuReviewCallback(db,identity.notificationConfig(),req,res);
-  if(path.startsWith('/api/public/') || (hosted && (path.startsWith('/api/') || path==='/health'))) {
+  if(path==='/api/events' || path.startsWith('/api/public/') || (hosted && (path.startsWith('/api/') || path==='/health'))) {
     const cfg=hosted?identity.notificationConfig():undefined;
     if(!publicRouter || apiCredentials?.appId!==cfg?.appId || apiCredentials?.appSecret!==cfg?.appSecret || apiCredentials?.tenantKey!==cfg?.tenantKey) {
       publicRouter=api(db,{appId:cfg?.appId||'',appSecret:cfg?.appSecret||'',tenantKey:cfg?.tenantKey||'',origin,redirectUri:origin+'/api/auth/callback'});
@@ -209,6 +214,8 @@ async function serve(req:IncomingMessage,res:ServerResponse) {
   const versions=/^\/admin\/api\/flows\/([a-f0-9-]{36})\/versions$/.exec(path);
   if(req.method==='GET'){
     const reader=await identity.authorize(req,roles,false);
+    if(path==='/admin/api/path-analysis/catalog') return send(res,await pathCatalog(db,reader.tenant));
+    if(path==='/admin/api/path-analysis/report') return send(res,await pathReport(db,reader.tenant,url.searchParams));
     if(path==='/admin/api/series') return send(res,seriesCatalog);
     if(path==='/admin/api/field-guide/status') return send(res,publishStatus);
     if(catalog) return send(res,await listSourceMedia(db,catalog[1],reader));

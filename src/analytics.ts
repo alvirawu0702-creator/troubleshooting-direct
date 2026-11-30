@@ -6,6 +6,7 @@ import { resolveStep, type FlowGraph, type OwnerView } from './graph.ts';
 const DAY = 86400000;
 const KEEP_DAYS = 90;
 const names = new Set(['flow_open','flow_start','step_view','action_click','resolved']);
+const navigation = new Set(['back','restart','home','history','browser','external']);
 const uuid = (v:unknown):v is string => typeof v==='string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
 const key = (v:unknown):v is string => typeof v==='string' && /^[A-Za-z0-9_.-]{1,128}$/.test(v);
 const shanghaiDay = (ms:number) => new Date(ms+8*3600000).toISOString().slice(0,10);
@@ -21,11 +22,14 @@ type Context = {
 };
 type Row = {
   event_id:string; name:string; time:string; flow_id:string; release_id:string;
-  step_id:string|null; action_id:string|null; visitor_id:string|null; session_id:string
+  step_id:string|null; action_id:string|null; visitor_id:string|null; session_id:string;
+  attempt_id:string|null; seq:number|null; answers:unknown; via_event_id:string|null;
+  view_kind:string|null; outcome:'completed'|'unsuccessful'|null
 };
 
 function parseRow(e:any,now:number):Row {
-  expect(e && typeof e==='object' && uuid(e.event_id) && names.has(e.name) &&
+  const measured=e?.attempt_id!=null;
+  expect(e && typeof e==='object' && uuid(e.event_id) && (names.has(e.name) || (measured && e.name==='nav_click')) &&
     uuid(e.session_id) && (e.visitor_id==null || uuid(e.visitor_id)),422,'事件名称或匿名标识无效');
   expect(key(e.flow_id) && key(e.release_id),422,'流程或发布标识无效');
   expect(typeof e.time==='string' && /^\d{4}-\d\d-\d\dT.*(?:Z|[+-]\d\d:\d\d)$/.test(e.time),422,'事件时间须带时区');
@@ -34,9 +38,17 @@ function parseRow(e:any,now:number):Row {
   expect(ms>=oldest && ms<=now+300000,422,'事件时间超出保留窗口');
   const onFlow=e.name==='flow_open' || e.name==='flow_start';
   expect(onFlow ? e.step_id==null : key(e.step_id),422,'事件的步骤标识无效');
-  expect(e.name==='action_click' ? key(e.action_id) : e.action_id==null,422,'事件的按钮标识无效');
+  expect(e.name==='action_click' ? key(e.action_id) : e.name==='nav_click' ? navigation.has(e.action_id) : e.action_id==null,422,'事件的按钮标识无效');
+  if(measured) {
+    expect(uuid(e.attempt_id) && Number.isSafeInteger(e.seq) && e.seq>0 && e.seq<=2147483647,422,'排障次数或事件序号无效');
+    expect(onFlow || Array.isArray(e.answers),422,'步骤事件需要提供实际答案路径');
+    expect(e.name!=='step_view' || ['step','stop','resolved','complete'].includes(e.view_kind),422,'请提供实际展示的步骤类型');
+    expect(e.via_event_id==null || (e.name==='step_view' && uuid(e.via_event_id) && e.answers.length),422,'后续到达缺少有效的选择来源');
+  } else expect(e.seq==null && e.via_event_id==null,422,'事件序号需要排障标识');
   return {event_id:e.event_id,name:e.name,time:new Date(ms).toISOString(),flow_id:e.flow_id,release_id:e.release_id,
-    step_id:e.step_id??null,action_id:e.action_id??null,visitor_id:e.visitor_id??null,session_id:e.session_id};
+    step_id:e.step_id??null,action_id:e.action_id??null,visitor_id:e.visitor_id??null,session_id:e.session_id,
+    attempt_id:e.attempt_id??null,seq:e.seq??null,answers:measured && !onFlow ? e.answers : null,via_event_id:e.via_event_id??null,
+    view_kind:measured && e.name==='step_view' ? e.view_kind : null,outcome:null};
 }
 
 async function takeBudget(db:Db,clientKey:string,amount:number) {
@@ -83,15 +95,23 @@ export async function ingestEvents(db:Db,input:any,context:Context) {
       }
       expect(view.acceptedAnswers===undefined,422,'历史路径已暂停，请截断答案后重新上报');
       expect(view.stepId===e.step_id && view.kind!=='ticket' && view.kind!=='store',422,'步骤与已确认路径不匹配');
+      if(e.name==='step_view' && e.attempt_id) {
+        expect(e.view_kind===view.kind,422,'事件与实际发布页类型不匹配');
+        if(view.kind==='complete' || view.kind==='resolved') e.outcome='completed';
+        else if(view.analyticsOutcome==='unsuccessful') e.outcome='unsuccessful';
+      }
       if (e.name==='resolved') expect(view.kind==='resolved',422,'未达到该版本的核准结束条件');
       if (e.name==='action_click') expect(view.actions.some(a=>a.id===e.action_id),422,'按钮与当前步骤不匹配');
     }
     rows.push(e);
   }
-  const result=await db.query(`INSERT INTO flow_event(event_id,event_time,name,flow_id,release_id,step_id,action_id,visitor_id,session_id)
-    SELECT event_id,time,name,flow_id,release_id,step_id,action_id,visitor_id,session_id
+  const result=await db.query(`INSERT INTO flow_event(event_id,event_time,name,flow_id,release_id,step_id,action_id,visitor_id,session_id,
+      attempt_id,seq,answers,via_event_id,view_kind,outcome)
+    SELECT event_id,time,name,flow_id,release_id,step_id,action_id,visitor_id,session_id,
+      attempt_id,seq,answers,via_event_id,view_kind,outcome
     FROM jsonb_to_recordset($1::jsonb) AS item(event_id uuid,time timestamptz,name text,flow_id text,release_id text,
-      step_id text,action_id text,visitor_id uuid,session_id uuid)
+      step_id text,action_id text,visitor_id uuid,session_id uuid,
+      attempt_id uuid,seq integer,answers jsonb,via_event_id uuid,view_kind text,outcome text)
     ON CONFLICT(event_id) DO NOTHING RETURNING event_id`,[JSON.stringify(rows)]);
   return {accepted:result.rows.length,duplicates:rows.length-result.rows.length,excluded:0};
 }

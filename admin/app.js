@@ -6,9 +6,10 @@ const byId = id => document.getElementById(id);
 const form = byId('source-form');
 const key = () => crypto.randomUUID();
 const endpoint = '/admin/api';
-const views = ['knowledge-view','library','composer','generation','draft-view','settings','workflow','access','review-view','review-inbox'];
-const routeNames = {'knowledge-view':'知识库',library:'排障流资料库',composer:'生成排障流',generation:'生成进度','draft-view':'编辑草稿',settings:'系统设置',workflow:'排障流生成编排',access:'登录','review-view':'技术审核','review-inbox':'我的审核'};
+const views = ['analytics-view','knowledge-view','library','composer','generation','draft-view','settings','workflow','access','review-view','review-inbox'];
+const routeNames = {'analytics-view':'排障路径分析','knowledge-view':'知识库',library:'排障流资料库',composer:'生成排障流',generation:'生成进度','draft-view':'编辑草稿',settings:'系统设置',workflow:'排障流生成编排',access:'登录','review-view':'技术审核','review-inbox':'我的审核'};
 let disposeReview;
+let analyticsDashboard;
 let workflowEditor;
 let workflowPreview;
 const roleNames = {admin:'管理员',editor:'编辑者',reviewer:'审核员',publisher:'发布员',member:'成员'};
@@ -455,13 +456,14 @@ function display(view) {
     byId('workflow-content').replaceChildren();
     byId('workflow-content').hidden = true;
   }
+  if (currentView === 'analytics-view' && view !== currentView) { analyticsDashboard?.dispose(); analyticsDashboard = undefined; }
   if (currentView === 'knowledge-view' && view !== currentView) knowledgeModule?.dispose();
   currentView = view;
   for (const id of views) byId(id).hidden = id !== view;
   byId('main-nav').hidden = view === 'access';
   byId('account-actions').hidden = view === 'access';
   if (view === 'access' && session.loginUrl) byId('access-login').href = session.loginUrl;
-  for (const [id,selected] of [['nav-knowledge',view==='knowledge-view'],['nav-flows',['library','draft-view','composer','generation','workflow'].includes(view)],['nav-settings',view === 'settings'],['nav-reviews',['review-view','review-inbox'].includes(view)]]) {
+  for (const [id,selected] of [['nav-analytics',view==='analytics-view'],['nav-knowledge',view==='knowledge-view'],['nav-flows',['library','draft-view','composer','generation','workflow'].includes(view)],['nav-settings',view === 'settings'],['nav-reviews',['review-view','review-inbox'].includes(view)]]) {
     if (selected) byId(id).setAttribute('aria-current','page');
     else byId(id).removeAttribute('aria-current');
   }
@@ -692,6 +694,7 @@ function renderIdentity() {
   if (session.canManage) byId('identity').href = linked ? '#settings/feishu' : '#settings/accounts';
   else byId('identity').removeAttribute('href');
   byId('identity').title = label;
+  byId('nav-analytics').hidden = !(session.canEdit || session.canManage);
   byId('nav-settings').hidden = !session.canManage;
   byId('nav-knowledge').hidden = !session.knowledgeModule || !(session.canEdit || session.canManage);
   byId('tab-knowledge-api').hidden = !session.knowledgeModule;
@@ -923,6 +926,11 @@ async function route() {
       const rows = await api('/reviews');
       if (request !== routeRequest) return;
       renderInbox(byId('review-inbox'),rows,dateText,route);
+    } else if (path === 'analytics' && (session.canEdit || session.canManage)) {
+      display('analytics-view');
+      const {mountPathAnalysis} = await import('./path-analysis.js');
+      if (request !== routeRequest) return;
+      analyticsDashboard ??= mountPathAnalysis(byId('analytics-view'),byId('analytics-template'),api);
     } else if (session.knowledgeModule && path === 'knowledge') {
       display('knowledge-view');
       const module=await knowledgeWorkbench();
