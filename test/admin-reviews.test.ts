@@ -162,6 +162,9 @@ test('后台审核路由使用已验证的飞书身份、冻结的版本和审�
   const {rows:[publishedAudit]}=await db.query("SELECT id FROM audit WHERE resource=$1 AND action='publish'",[release.id]);
   publishStatus.syncedThrough=Number(publishedAudit.id);
   assert.deepEqual(await call('GET',statusPath,'owner'),{state:'published',siteState:'visible',siteOrigin:'https://guides.invalid'});
+  delete publishStatus.siteOrigin;
+  assert.deepEqual(await call('GET',statusPath,'owner'),{state:'published',siteState:'visible'},
+    '本地站点完成同步时应显示真实状态，同时省略分享地址');
   publishStatus.state='retrying';
   assert.equal((await call('GET',statusPath,'owner')).siteState,'retrying');
   delete publishStatus.syncedThrough; delete publishStatus.siteOrigin; publishStatus.state='unconfigured';

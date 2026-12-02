@@ -9,6 +9,10 @@ import {seriesCatalog} from './field-guide-series.ts';
 
 export type Editor = {id:string,tenant:string};
 
+// The first bound organization inherits this workspace's pre-binding local entries.
+export const workspaceEntryForTenant = `(g.tenant_key=$2 OR (g.tenant_key='local_authoring' AND EXISTS(
+  SELECT FROM admin_workspace_identity WHERE singleton AND tenant_key=$2)))`;
+
 export async function initializeLibrary(db:Db) {
   await db.tx(async tx => {
     await tx.query(`CREATE TABLE IF NOT EXISTS local_admin_generations(

@@ -4,11 +4,11 @@ import {expect,nonempty} from './errors.ts'
 import {createMedia,readMedia} from './media.ts'
 import {sourceMediaCatalog} from './source-media.ts'
 import {requireRole} from './auth.ts'
-import type {Editor} from './admin-library.ts'
+import {workspaceEntryForTenant,type Editor} from './admin-library.ts'
 
 async function context(db:Db,draftId:string,editor:Editor) {
   const row=await one(db,`SELECT d.state,k.blocks FROM draft d JOIN knowledge_imports k ON k.id=d.source_id
-    JOIN local_admin_library_entries g ON g.draft_id=d.id WHERE d.id=$1 AND g.tenant_key=$2`,[draftId,editor.tenant])
+    JOIN local_admin_library_entries g ON g.draft_id=d.id WHERE d.id=$1 AND ${workspaceEntryForTenant}`,[draftId,editor.tenant])
   const items=sourceMediaCatalog(row.blocks)
   return {row,items}
 }

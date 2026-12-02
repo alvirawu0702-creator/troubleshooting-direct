@@ -140,41 +140,105 @@ export async function publishDraft(api,draftId,revision,mode) {
   location.hash=reviewUrl(result.id);
 }
 
-export function renderSubmission(host,{api,draft,session,reviewFields,getDraft,saveChanges,lock}) {
-  const bar=el('div',undefined,'submission-bar');
-  const info=el('div');
-  const updating=draft.state==='editing' && Boolean(draft.editBaseReleaseId);
-  info.append(el('h2',updating?'发布排障流更新':'发布排障流'));
-  const actions=el('div',undefined,'action-row');
-  bar.append(info,actions);
-  const status=feedback();
-  host.replaceChildren(bar,status);
-  if(reviewFields) host.append(reviewFields);
-  if (draft.reviewId) actions.append(link(draft.state==='published'?'查看发布结果':'查看最近一次审批',reviewUrl(draft.reviewId)));
-  if (draft.state!=='editing' || !session.canEdit) return;
-  if (draft.editBaseReleaseId && draft.editBaseCurrent===false) {
-    info.append(el('p','此草稿对应的发布版本已变更。','hint'));
-    if(draft.activePublishedDraftId) actions.append(link('打开当前发布版本','#draft/'+encodeURIComponent(draft.activePublishedDraftId),'secondary'));
-    else actions.append(link('返回排障流资料库','#flows','secondary'));
-    return;
+export {readerText, reviewBody, purchaseLink};
+
+export function renderSubmission(host,{api,draft,session,reviewFields,getDraft,saveChanges,lock,initialMode}) {
+  const id=encodeURIComponent(draft.id), edit='#draft/'+id, updating=Boolean(draft.editBaseReleaseId);
+  const heading=el('header',undefined,'tp-heading');
+  const back=link('返回编辑',edit,'secondary');
+  heading.append(el('h2',updating?'发布排障流更新':'发布排障流'),back);
+  const crumb=el('nav',undefined,'tp-crumb');
+  crumb.setAttribute('aria-label','当前位置');
+  crumb.append(link('排障流资料库','#flows'),' / ',link(draft.graph.title||'草稿',edit),' / 发布检查');
+  const summary=el('div',undefined,'tp-summary');
+  summary.append(el('strong',draft.graph.title||'未命名排障流'));
+  const meta=el('div',undefined,'tp-meta');
+  summary.append(meta);
+  const columns=el('div',undefined,'tp-columns');
+  const checklist=el('section',undefined,'tp-card'), methods=el('section',undefined,'tp-card');
+  columns.append(checklist,methods);
+  const footer=el('div',undefined,'action-row tp-footer'), status=feedback();
+  host.classList.add('tp-publication');
+  host.replaceChildren(crumb,heading,summary,columns,status,footer);
+  if(reviewFields && !reviewFields.isConnected)host.insertBefore(reviewFields,footer);
+  const current=()=>host.contains(columns);
+  let selected=initialMode,check,busy=false;
+  const confirm=button('提交技术审核',submit,'primary');
+  const cancel=link('返回编辑',edit,'secondary');
+  footer.append(cancel,confirm);
+  if(draft.reviewId)footer.prepend(link(draft.state==='published'?'查看发布结果':'查看最近一次审批',reviewUrl(draft.reviewId),'secondary'));
+  if(draft.flow_id)footer.prepend(link('发布记录','#releases/'+encodeURIComponent(draft.flow_id),'secondary'));
+  if(draft.editBaseReleaseId && draft.editBaseCurrent===false && draft.activePublishedDraftId)footer.prepend(link('打开当前发布版本','#draft/'+encodeURIComponent(draft.activePublishedDraftId),'secondary'));
+  function render(){
+    const graph=getDraft().graph;
+    meta.replaceChildren(...[['适用系列',(graph.seriesCodes||[]).join('、')||'未指定'],['语言',serviceTools.articleLanguageLabel(serviceTools.articleLocale(graph))],['本次提交','修订 '+getDraft().revision],['当前活动版本',check?check.activeVersion?'版本 '+check.activeVersion:'暂无':'读取中']].map(([key,value])=>el('span',key+'　'+value)));
+    const head=el('div',undefined,'tp-card-head');
+    head.append(el('h3','发布前核对'),link('打开双端预览','#preview/'+id+'/'+getDraft().revision,'row-link'));
+    checklist.replaceChildren(head);
+    if(check){
+      for(const row of check.checks){
+        const wrap=el('div',undefined,'tp-check'),text=el('div');
+        text.append(el('strong',row.label),el('p',row.note));
+        if(row.issues.length)text.append(el('p',row.issues.join('\n'),'tp-error'));
+        const state=el('span',row.status,'tp-tag '+(row.status==='需修改'?'tp-warn':row.status==='待复核'?'':'tp-good'));
+        wrap.append(text,state);checklist.append(wrap);
+      }
+    }else checklist.append(el('p','正在读取当前修订的检查结果…','tp-note'));
+    checklist.append(el('p','技术审核需另行核对原文依据、适用车型和停止排障条件。','tp-note'));
+    methods.replaceChildren(el('h3','发布方式','tp-card-head'));
+    const approved=check?.approval;
+    if(!selected || (selected==='review' && !approved?.available && check))selected=approved?.available?'review':check?'direct':null;
+    for(const [mode,label,hint] of [['review','技术审核发布',approved?.connected?'送审锁定当前修订，审批通过后自动发布。':'连接企业飞书并配置审批人后可用。'],['direct',updating?'直接发布更新':'直接发布','立即激活当前修订，网站同步状态可在发布结果查看。']]){
+      const choice=el('label',undefined,'tp-choice');
+      const radio=el('input');radio.type='radio';radio.name='tp-publication-mode';radio.value=mode;
+      radio.checked=selected===mode;radio.disabled=!check || busy || (mode==='review'&&!approved?.available);
+      radio.onchange=()=>{selected=mode;sync();};
+      const text=el('span');text.append(el('strong',label),el('small',hint));choice.append(radio,text);methods.append(choice);
+    }
+    if(approved?.connected){
+      methods.append(el('p','审批规则　'+(approved.mode==='all'?'全部审批人通过':'任一审批人通过'),'tp-rule'),
+        el('p','审批人　'+(approved.names.join('、')||'尚未配置'),'tp-rule'));
+    }
+    if(check?.block) checkMessage(check.block);
+    sync();
   }
-  if (draft.disabled) {
-    info.append(el('p','流程已禁用。请先在资料库启用，再发布此版本。','hint'));
-    return;
+  function sync(){
+    for(const item of methods.querySelectorAll('.tp-choice'))item.classList.toggle('selected',item.querySelector('input').checked);
+    confirm.textContent=selected==='review'?'提交技术审核':updating?'发布更新':'直接发布';
+    confirm.disabled=busy || !check || Boolean(check.block) || !session.canEdit || (selected==='review'?!check.approval.available:!check.playable);
   }
-  info.append(el('p',updating?'保存后可继续编辑草稿。发布更新后，网站会同步此版本。':session.mode==='feishu'?'直接发布立即生效。技术审核发布将在飞书审批通过后生效。':'可直接发布。连接企业飞书后也可提交技术审核。','hint'));
-  if (session.mode!=='feishu' && session.canManage) actions.append(link('配置飞书连接','#settings/feishu','secondary'));
-  actions.append(...publicationButtons(session,submit,false,updating));
-  async function submit(mode) {
-    if (actions.inert) return;
-    actions.inert=true;actions.setAttribute('aria-busy','true');lock(true);
-    status.classList.remove('error');status.textContent=mode==='direct'?'正在发布…':'正在提交技术审核…';
-    try {
+  function checkMessage(message){status.textContent=message;status.classList.add('error');}
+  async function load(){
+    check=undefined;render();
+    try{
+      const result=await api('/drafts/'+id+'/publication-check');
+      if(!current())return;
+      if(result.revision!==getDraft().revision){checkMessage('草稿修订已变更，请返回编辑页重新打开。');return;}
+      check=result;render();
+    }catch(err){
+      if(!current())return;
+      checkMessage(err.message);
+      status.append(' ',button('重试',load,'row-link'));
+      checklist.querySelector('.tp-note').textContent='未能取得检查结果。';
+    }
+  }
+  async function submit(){
+    if(confirm.disabled || busy)return;
+    const revision=check.revision;
+    busy=true;lock(true);sync();methods.inert=true;footer.inert=true;
+    status.classList.remove('error');status.textContent=selected==='review'?'正在提交技术审核…':'正在发布…';
+    try{
       await saveChanges();
-      await publishDraft(api,draft.id,getDraft().revision,mode);
-    } catch(e) {showError(status,e);}
-    finally {actions.inert=false;actions.removeAttribute('aria-busy');lock(false);}
+      if(getDraft().revision!==revision){await load();if(current())checkMessage('草稿已保存为新的修订，请核对最新检查结果后再次提交。');return;}
+      await publishDraft(api,draft.id,revision,selected);
+    }catch(err){
+      if(current()){
+        if(err.status===409)await load();
+        showError(status,err);
+      }
+    }finally{lock(false);busy=false;if(current()){footer.inert=false;methods.inert=false;render();}}
   }
+  void load();
 }
 
 export function renderInbox(host,rows,dateText,refresh) {
@@ -477,7 +541,8 @@ export function renderReview(host,initialReview,{api,session}) {
       }
       badge.dataset.state=review.state;actions.append(badge);
       if(review.state==='published') {
-        const siteLabels={syncing:'网站同步中',retrying:'网站同步重试中',unconfigured:'网站同步未配置',inactive:'非当前网站版本',disabled:'网站已禁用',visible:'网站已上线'};
+        if(session.canEdit && review.flow_id)actions.append(link('发布记录','#releases/'+encodeURIComponent(review.flow_id),'secondary'));
+        const siteLabels={syncing:'网站同步中',retrying:'网站同步重试中',unconfigured:'网站同步未配置',inactive:'非当前网站版本',disabled:'网站已禁用',visible:'车主站已同步'};
         const site=serviceTools.serviceHref(review.siteOrigin);
         if(review.siteState==='visible' && site && review.flowSlug) {
           const href=new URL('/guides/'+encodeURIComponent(review.flowSlug)+'/',site);

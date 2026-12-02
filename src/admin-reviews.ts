@@ -96,7 +96,7 @@ export async function handleAdminReviews(db:Db, identity:Identity, req:IncomingM
   expect(isAssigned || actor.roles.some(role => editing.includes(role)), 403, '无权读取本次审核');
   const siteState=snapshot.disabled ? 'disabled'
     : !snapshot.releaseId || !siteEligible || snapshot.releaseId!==activeRelease ? 'inactive'
-    : !publishStatus.siteOrigin ? 'unconfigured'
+    : publishStatus.state==='unconfigured' && !publishStatus.siteOrigin ? 'unconfigured'
     : publishStatus.state==='retrying' ? 'retrying'
     : requiredSequence!=null && publishStatus.syncedThrough!==undefined && publishStatus.syncedThrough>=Number(requiredSequence) ? 'visible' : 'syncing';
   const site={siteState,siteOrigin:publishStatus.siteOrigin};

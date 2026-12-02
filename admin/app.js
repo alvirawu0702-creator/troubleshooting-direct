@@ -1,14 +1,14 @@
 import {renderEditor} from './editor.js';
-import {publicationButtons,publishDraft,renderSubmission,renderReview,renderInbox} from './review.js';
+import {renderSubmission,renderReview,renderInbox} from './review.js';
 import {serviceState} from './service-links.js';
 
 const byId = id => document.getElementById(id);
 const form = byId('source-form');
 const key = () => crypto.randomUUID();
 const endpoint = '/admin/api';
-const views = ['analytics-view','knowledge-view','library','composer','generation','draft-view','settings','workflow','access','review-view','review-inbox'];
-const routeNames = {'analytics-view':'排障路径分析','knowledge-view':'知识库',library:'排障流资料库',composer:'生成排障流',generation:'生成进度','draft-view':'编辑草稿',settings:'系统设置',workflow:'排障流生成编排',access:'登录','review-view':'技术审核','review-inbox':'我的审核'};
-let disposeReview;
+const views = ['draft-preview-view','release-view','analytics-view','knowledge-view','library','composer','generation','draft-view','settings','workflow','access','review-view','review-inbox'];
+const routeNames = {'draft-preview-view':'排障流预览','release-view':'发布记录','analytics-view':'排障路径分析','knowledge-view':'知识库',library:'排障流资料库',composer:'生成排障流',generation:'生成进度','draft-view':'编辑草稿',settings:'系统设置',workflow:'排障流生成编排',access:'登录','review-view':'技术审核','review-inbox':'我的审核'};
+let disposeReview, disposeDraftPreview;
 let analyticsDashboard;
 let workflowEditor;
 let workflowPreview;
@@ -376,37 +376,37 @@ function renderList(result) {
     const row = tbody.insertRow();
     const route = '#draft/'+encodeURIComponent(flow.draftId);
     const title = anchor('',route,'flow-title');
-    const symbol = node('span',undefined,'file-icon');
-    symbol.append(icon('file'));
     const name = node('span',flow.title || '未命名排障流','flow-name');
-    title.append(symbol,name);
-    row.insertCell().append(title);
-    row.insertCell().append(node('span',methodName(flow.method),flow.method === 'ai' ? 'pill pill-ai' : 'pill'));
+    title.append(name);
+    const nameCell=row.insertCell();
+    nameCell.append(title);
+    const metadata=[(flow.seriesCodes||[]).join('、'),({zh:'简体中文',en:'English'})[flow.language]||flow.language];
+    if(flow.state==='editing' && flow.editBaseReleaseId) metadata.push(flow.editBaseCurrent===false?'更新草稿已过期':'有更新草稿');
+    if(metadata.some(Boolean))nameCell.append(node('small',metadata.filter(Boolean).join(' · '),'flow-metadata'));
+    row.insertCell().append(node('span',methodName(flow.method),'flow-method'));
     row.insertCell().textContent = (flow.versions || 1)+' 个版本';
     const hasVisibility = Number.isSafeInteger(flow.visibilityRevision);
     const editingUpdate=flow.state==='editing' && Boolean(flow.editBaseReleaseId);
     const staleUpdate=editingUpdate && flow.editBaseCurrent===false;
     let status=publicationLabels.get(flow.publicationStatus) || '—';
-    if(editingUpdate && flow.publicationStatus==='published') status+=staleUpdate?' · 更新草稿已过期':' · 有更新草稿';
-    row.insertCell().append(node('span',status,'pill'+(flow.publicationStatus==='published'?' pill-published':'')));
+    row.insertCell().append(node('span',status,'pill status-'+(publicationLabels.has(flow.publicationStatus)?flow.publicationStatus:'unpublished')));
     row.insertCell().append(node('span',dateText(flow.updatedAt),'date-label'));
     const actions = node('div',undefined,'flow-row-actions');
-    if(hasVisibility && session.canManage) actions.append(flowVisibilityAction(flow));
+    const extra = node('details',undefined,'row-more');
+    const menuLabel=node('summary','更多');
+    const menu=node('div',undefined,'row-menu');
+    extra.append(menuLabel,menu);
+    if(hasVisibility && session.canManage) menu.append(flowVisibilityAction(flow));
     if(flow.reviewId && (flow.state==='review' || flow.state==='approved')) actions.append(anchor('查看审核','#review/'+encodeURIComponent(flow.reviewId),'row-link'));
-    if(flow.reviewId && flow.state==='published') actions.append(anchor('查看发布结果','#review/'+encodeURIComponent(flow.reviewId),'row-link'));
+    if(flow.reviewId && flow.state==='published') menu.append(anchor('查看发布结果','#review/'+encodeURIComponent(flow.reviewId),'row-link'));
     const editableVersion=flow.state==='editing' && !staleUpdate;
     if(staleUpdate && flow.activePublishedDraftId) actions.append(anchor('打开当前发布版本','#draft/'+encodeURIComponent(flow.activePublishedDraftId),'row-link'));
-    actions.append(anchor(staleUpdate?'查看过期草稿':editableVersion?'继续编辑':'查看版本',route,'row-link'));
+    actions.append(anchor(staleUpdate?'查看过期草稿':editableVersion?'编辑草稿':'查看版本',route,'row-link'));
     if(!flow.disabled && editableVersion && session.canEdit) {
-      actions.append(...publicationButtons(session,mode=>working(async()=>{
-        say('global-status',mode==='direct'?'正在发布…':'正在提交技术审核…');
-        try {await publishDraft(api,flow.draftId,flow.revision,mode);}
-        catch(error) {
-          if(error.status===409) await refreshLibrary();
-          throw error;
-        }
-      },'global-status'),true,editingUpdate));
+      menu.append(anchor(editingUpdate?'发布更新':'发布检查',route+'/submission','row-link'));
     }
+    actions.append(anchor('发布记录','#releases/'+encodeURIComponent(flow.id),'row-link'));
+    if(menu.childElementCount)actions.append(extra);
     row.insertCell().append(actions);
   }
   list.replaceChildren(table);
@@ -414,10 +414,10 @@ function renderList(result) {
 async function refreshLibrary() {
   const request = ++listRequest;
   const search = byId('search').value.trim();
-  const params = new URLSearchParams({q:search,page:String(page),pageSize:'20'});
+  const params = new URLSearchParams({q:search,page:String(page),pageSize:byId('flow-page-size').value});
   if(filteredKnowledgeId) params.set('knowledgeId',filteredKnowledgeId);
   byId('clear-knowledge-flow-filter').hidden=!filteredKnowledgeId;
-  byId('library-heading').textContent=filteredKnowledgeId?'关联排障流':'全部排障流';
+  byId('library-heading').textContent=filteredKnowledgeId?'关联排障流':'排障流资料库';
   const series=byId('series-filter').value;
   if(series) params.set('series',series);
   const status=byId('publication-filter').value;
@@ -447,6 +447,7 @@ async function refreshLibrary() {
 function display(view) {
   clearTimeout(generationPoll);
   clearInterval(generationClock);
+  if(currentView==='draft-preview-view'){disposeDraftPreview?.();disposeDraftPreview=undefined;}
   if (currentView === 'review-view') { disposeReview?.(); disposeReview = undefined; }
   if (currentView === 'workflow' && view !== currentView) {
     workflowPreview?.close();
@@ -463,7 +464,7 @@ function display(view) {
   byId('main-nav').hidden = view === 'access';
   byId('account-actions').hidden = view === 'access';
   if (view === 'access' && session.loginUrl) byId('access-login').href = session.loginUrl;
-  for (const [id,selected] of [['nav-analytics',view==='analytics-view'],['nav-knowledge',view==='knowledge-view'],['nav-flows',['library','draft-view','composer','generation','workflow'].includes(view)],['nav-settings',view === 'settings'],['nav-reviews',['review-view','review-inbox'].includes(view)]]) {
+  for (const [id,selected] of [['nav-analytics',view==='analytics-view'],['nav-knowledge',view==='knowledge-view'],['nav-flows',['library','draft-view','draft-preview-view','release-view','composer','generation','workflow'].includes(view)],['nav-settings',view === 'settings'],['nav-reviews',['review-view','review-inbox'].includes(view)]]) {
     if (selected) byId(id).setAttribute('aria-current','page');
     else byId(id).removeAttribute('aria-current');
   }
@@ -595,7 +596,7 @@ function configureDraftRebuild(draft) {
   }
   apply.onclick=rebuild;
 }
-function openDraft(draft) {
+function openDraft(draft,submission=false) {
   editor?.destroy?.();
   if(draft.canRebuild===undefined && activeDraft?.id===draft.id) draft.canRebuild=activeDraft.canRebuild;
   activeDraft = draft;
@@ -610,11 +611,21 @@ function openDraft(draft) {
       return saved;
     } finally {savingDraft = false;}
   },{canEdit:session?.canEdit===true,businessRules:session?.businessRules===true,stepButtons:session?.stepButtons===true,stepBodies:session?.stepBodies===true,
-    serviceDestinations:session?.serviceDestinations===true,seriesCatalog:session?.seriesCatalog,api});
-  renderSubmission(byId('draft-review'), {api,draft,session,reviewFields:editor.reviewFields,getDraft:()=>activeDraft,saveChanges:()=>editor.saveChanges(),
+    serviceDestinations:session?.serviceDestinations===true,seriesCatalog:session?.seriesCatalog,api,
+    onOpenPreview:saved=>{location.hash='#preview/'+encodeURIComponent(saved.id)+'/'+saved.revision;},
+    onOpenPublish:saved=>{location.hash='#draft/'+encodeURIComponent(saved.id)+'/submission';}});
+  byId('draft-view').classList.toggle('publication-page',submission);
+  const publication=byId('draft-review');
+  publication.replaceChildren();
+  publication.hidden=!submission && !draft.reviewId;
+  if(submission)renderSubmission(publication, {api,draft,session,reviewFields:editor.reviewFields,getDraft:()=>activeDraft,saveChanges:()=>editor.saveChanges(),
     lock:locked=>{busy=locked;container.inert=locked;editor.reviewFields.inert=locked;}});
+  else if(draft.reviewId){
+    publication.classList.remove('tp-publication');
+    publication.append(anchor(draft.state==='published'?'查看发布结果':'查看最近一次审批','#review/'+encodeURIComponent(draft.reviewId),'row-link action-end'));
+  }
   byId('versions').open = false;
-  byId('versions').hidden = !draft.flow_id;
+  byId('versions').hidden = submission || !draft.flow_id;
   byId('version-list').replaceChildren();
   display('draft-view');
 }
@@ -971,10 +982,29 @@ async function route() {
     } else if (path === 'generation' && id) {
       display('generation');
       watchGeneration(id,request);
+    } else if (path === 'preview' && id) {
+      display('draft-preview-view');
+      const host=byId('draft-preview-view');
+      host.replaceChildren(node('p','正在读取预览…'));
+      const [{renderDraftPreview},draft]=await Promise.all([import('./titan-preview.js'),api('/drafts/'+encodeURIComponent(id))]);
+      if(request!==routeRequest)return;
+      const back=()=>{location.hash='#draft/'+encodeURIComponent(id);};
+      if(String(draft.revision)!==retrySource){
+        host.replaceChildren(node('h1','草稿版本已变化'),anchor('返回编辑器，重新预览','#draft/'+encodeURIComponent(id),'row-link'));
+      }else{
+        disposeDraftPreview=renderDraftPreview(host,draft,{api,session,onBack:back});
+      }
+    } else if (path === 'releases' && id) {
+      display('release-view');
+      const host=byId('release-view');
+      host.replaceChildren(node('p','正在读取发布记录…'));
+      const {renderReleaseHistory}=await import('./release-history.js');
+      if(request!==routeRequest)return;
+      await renderReleaseHistory(host,{api,flowId:id,session,dateText,isCurrent:()=>request===routeRequest});
     } else if (path === 'draft' && id) {
       const draft = await api('/drafts/'+encodeURIComponent(id));
       if (request !== routeRequest) return;
-      openDraft(draft);
+      openDraft(draft,retrySource==='submission');
     } else if (path === 'new' || path === 'import' || path==='legacy-import') {
       const targetFlow = path==='new' ? id || null : null;
       if (composeFlow !== targetFlow || composeEntry!==hash) {
@@ -1046,7 +1076,7 @@ async function route() {
     if (currentView !== 'draft-view') {activeDraft = undefined;editor?.destroy?.();editor = undefined;}
     if(currentView==='draft-view' && retrySource==='submission') {
       byId('draft-review').querySelector('.primary')?.focus({preventScroll:true});
-      byId('draft-review').scrollIntoView({block:'start'});
+      window.scrollTo(0,0);
     } else if (appliedHash !== undefined && hash !== appliedHash && !switchingSettings) {
       window.scrollTo(0,0);
       byId('main').focus({preventScroll:true});
@@ -1054,6 +1084,13 @@ async function route() {
     appliedHash = hash;
   } catch (error) {
     if (request !== routeRequest) return;
+    if (path==='preview' || path==='releases'){
+      const target=path==='preview'?'draft-preview-view':'release-view';
+      display(target);
+      byId(target).replaceChildren(node('h1',path==='preview'?'无法打开预览':'无法读取发布记录'),node('p',error.message,'feedback error'),anchor('返回排障流资料库','#flows','row-link'));
+      appliedHash=hash;
+      return;
+    }
     if (path === 'review' || path === 'reviews' || reviewerHome) {
       if (session.authenticated || session.mode === 'local') {
         const view = path === 'review' ? 'review-view' : 'review-inbox';
@@ -1218,7 +1255,7 @@ byId('search').oninput = ()=>{
   clearTimeout(searchTimer);
   searchTimer = setTimeout(refreshLibrary,200);
 };
-byId('publication-filter').onchange=byId('series-filter').onchange=()=>{
+byId('flow-page-size').onchange=byId('publication-filter').onchange=byId('series-filter').onchange=()=>{
   page=1;
   clearTimeout(searchTimer);
   refreshLibrary();
@@ -1227,6 +1264,23 @@ byId('retry-workflow').onclick=()=>showWorkflow(routeRequest);
 byId('prev').onclick = ()=>{if (page > 1) {page--;refreshLibrary();}};
 byId('next').onclick = ()=>{page++;refreshLibrary();};
 byId('versions').addEventListener('toggle',showVersions);
+const fold=byId('nav-fold');
+fold.onclick=()=>{
+  const collapsed=document.body.classList.toggle('nav-collapsed');
+  fold.setAttribute('aria-expanded',String(!collapsed));
+  fold.setAttribute('aria-label',collapsed?'展开侧栏':'收起侧栏');
+  fold.title=fold.getAttribute('aria-label');
+  fold.textContent=collapsed?'»':'«';
+};
+document.addEventListener('click',event=>{
+  for(const item of document.querySelectorAll('.row-more[open]'))if(!item.contains(event.target))item.open=false;
+});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'){
+    const item=document.activeElement?.closest('.row-more[open]');
+    if(item){item.open=false;item.querySelector('summary').focus();}
+  }
+});
 window.addEventListener('hashchange',route);
 window.addEventListener('beforeunload',event=>{if (editor?.isDirty() || knowledgeModule?.isDirty() || workflowEditor?.isDirty()) {event.preventDefault();event.returnValue='';}});
 async function connect() {

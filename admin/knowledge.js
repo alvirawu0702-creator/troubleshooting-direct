@@ -6,9 +6,9 @@ const pageSize=10;
 const option=(value,label,chosen)=>'<option value="'+esc(value)+'"'+(value===chosen?' selected':'')+'>'+esc(label)+'</option>';
 const blank='<p class="kb-status">暂无匹配的知识。</p>';
 
-function modal(title,body,footer) {
+function modal(title,body,footer,drawer=false) {
   const dialog=document.createElement('dialog');
-  dialog.className='kb-modal';dialog.setAttribute('aria-label',title);
+  dialog.className=drawer?'kb-modal kb-drawer':'kb-modal';dialog.setAttribute('aria-label',title);
   dialog.innerHTML='<header><h2>'+esc(title)+'</h2><button type="button" class="kb-inline" data-close aria-label="关闭">关闭</button></header>'+
     body+'<p class="kb-error" data-error role="alert"></p><footer><button type="button" class="kb-btn" data-close>取消</button>'+footer+'</footer>';
   dialog.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>dialog.close());
@@ -47,8 +47,12 @@ export function createKnowledgeModule({root,api,session,rememberGeneration,onRen
     setHash('#draft/'+encodeURIComponent(res.items[0].draftId));
   }
   function methodHTML(){
-    const s=currentSession(),ai=s.canManage&&s.ai?.available;
-    return '<label for="kb-method">生成方式</label><select id="kb-method">'+(ai?option('ai','智谱 GLM · 使用全文','ai'):'')+option('local','本地规则',ai?'ai':'local')+'</select>';
+    const session=currentSession();
+    const ai=session.canManage && session.ai?.available;
+    const method=(value,name,hint,checked)=>'<label><input type="radio" name="kb-method" value="'+value+'" '+(checked?'checked':'')+'><span>'+name+'<small>'+hint+'</small></span></label>';
+    return '<fieldset class="kb-methods"><legend>生成方式</legend>'+
+      (ai?method('ai','智谱 GLM · 使用全文','从原文中提取步骤、分支及对应依据。',true):'')+
+      method('local','本地规则','按知识原文的结构提取步骤与跳转。',!ai)+'</fieldset>';
   }
   async function submitGeneration(a,method,flowId,requestKey) {
     const task=await api('/generations','POST',{knowledgeId:a.id,knowledgeRevision:a.revision,method,requestKey,
@@ -62,10 +66,17 @@ export function createKnowledgeModule({root,api,session,rememberGeneration,onRen
     closeDialog();
     if(a.status!=='enabled')throw new Error('这篇知识已禁用，恢复启用后才能生成。');
     if(!flowId&&a.flowIds.length)return openFlow(a);
-    const d=dialog=modal('从知识创建排障流','<div class="kb-choice"><p><strong>'+esc(a.title)+'</strong></p><p class="kb-note">使用知识修订 V'+Number(a.revision)+' 生成'+(flowId?'同一流程的新草稿':'首份流程草稿')+'。</p>'+methodHTML()+'</div>','<button class="kb-btn primary-action" data-submit>开始生成</button>');
+    const details='<div class="kb-source-heading"><strong>来源知识</strong>'+
+      (flowId?'':'<button type="button" class="kb-inline" data-reselect>重新选择</button>')+'</div>'+
+      '<div class="kb-source-card"><strong>'+esc(a.title)+'</strong><small>知识修订 V'+Number(a.revision)+' · '+esc(a.category||'待分类')+'</small></div>';
+    const d=dialog=modal('从知识创建排障流','<div class="kb-choice">'+details+methodHTML()+
+      '<p class="kb-note">生成后打开'+(flowId?'同一流程的新草稿':'首份流程草稿')+'，可继续编辑步骤和分支。</p></div>',
+      '<button class="kb-btn primary-action" data-submit>开始生成</button>',true);
+    const reselect=d.querySelector('[data-reselect]');
+    if(reselect)reselect.onclick=()=>choose({});
     let key=crypto.randomUUID(),lastMethod;
     d.querySelector('[data-submit]').onclick=async()=>{
-      const method=d.querySelector('#kb-method').value;
+      const method=d.querySelector('[name=kb-method]:checked').value;
       if(lastMethod&&lastMethod!==method)key=crypto.randomUUID();lastMethod=method;
       d.inert=true;
       try{await submitGeneration(a,method,flowId,key);}catch(e){report(d.querySelector('[data-error]'),e);}finally{d.inert=false;}
@@ -74,7 +85,7 @@ export function createKnowledgeModule({root,api,session,rememberGeneration,onRen
   async function choose({flowId,knowledgeId}={}) {
     closeDialog();
     if(flowId&&knowledgeId){generate(await api(detailPath(knowledgeId)),flowId);return;}
-    const d=dialog=modal('选择来源知识','<div class="kb-choice"><input type="search" aria-label="搜索启用的知识" placeholder="搜索知识标题或 ID"><div class="kb-choices" aria-label="启用的知识"></div><div class="kb-foot"><span data-count></span><div class="kb-actions"><button type="button" class="kb-btn" data-prev>上一页</button><button type="button" class="kb-btn" data-next>下一页</button></div></div></div>','<button class="kb-btn primary-action" data-submit disabled>下一步</button>');
+    const d=dialog=modal('选择来源知识','<div class="kb-choice"><input type="search" aria-label="搜索启用的知识" placeholder="搜索知识标题或 ID"><span class="kb-legend">已启用的知识</span><div class="kb-choices" aria-label="启用的知识"></div><div class="kb-foot"><span data-count></span><div class="kb-actions"><button type="button" class="kb-btn" data-prev>上一页</button><button type="button" class="kb-btn" data-next>下一页</button></div></div></div>','<button class="kb-btn primary-action" data-submit disabled>下一步</button>',true);
     const search=d.querySelector('input[type=search]'),rows=d.querySelector('.kb-choices'),submit=d.querySelector('[data-submit]'),error=d.querySelector('[data-error]');
     let page=1,picked=null,version=0,wait,records=[];
     async function load(){

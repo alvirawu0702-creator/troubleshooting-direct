@@ -113,3 +113,39 @@ h1{font-size:clamp(24px,2vw,31px)}
 #load-state {display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px var(--panel-inset);margin:12px 0}
 #load-state[hidden]{display:none}
 #empty p{margin-bottom:0}
+
+/* Titan report panel. Data colours retain distinct outcome semantics. */
+:host {
+ --brand:#165dff;--brand-hover:#124ad1;--brand-ink:#165dff;--brand-edge:#99bfff;--brand-tint:#e8f3ff;
+ --ink:#303133;--muted:#606266;--line:#dcdfe6;--canvas:#fff;--soft:#f5f7fa;--control-edge:#dcdfe6;
+ font:14px/1.5 "PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;
+}
+.wrap .titleline h1,.wrap .panel-heading h2 {font-size:16px;letter-spacing:0;font-weight:600}
+.wrap .titleline {margin-bottom:14px}
+.outline,.primary,.textbtn,.iconbtn,.sel select {border-radius:4px}
+.wrap .panel,.wrap .filters,#load-state {border-radius:4px}
+.wrap .panel-top {align-items:flex-start;flex-flow:column;padding:16px 16px 0;gap:10px}
+.panel-heading .chart-icon,.metric .mi,.switch .ic {display:none}
+.panel .switch {background:white;border:0;border-radius:0;padding:0;gap:20px;max-width:100%;flex-wrap:wrap}
+.panel .switch button {border:0;border-bottom:2px solid transparent;border-radius:0;padding:4px 0;min-height:32px;background:white;color:var(--muted);font-weight:400}
+.panel .switch button[aria-pressed=true] {color:var(--brand);border-color:var(--brand)}
+.wrap .metrics {gap:0;border:1px solid var(--line);border-radius:4px;background:white;overflow:hidden}
+.wrap .metric {padding:14px 18px;border:0;border-radius:0;min-height:94px;background:white;color:var(--ink)}
+.wrap .metric+.metric {border-left:1px solid var(--line)}
+.wrap .metric-top,.wrap .metric-sub {color:var(--muted);font-weight:400}
+.wrap .metric-featured .metric-num {color:var(--brand)}
+.wrap .metric-num {font-size:28px;letter-spacing:0;font-weight:550}
+.wrap .viz-scroll {background:#f7f9fc;border-radius:4px}
+@media(min-width:781px){
+ .wrap .filters {border:0;padding:0;display:flex;flex-wrap:wrap;gap:12px 24px}
+ .wrap .field {flex:0 1 auto}.wrap .article {flex:0 1 330px}
+ .wrap .field select,.wrap .outline,.wrap .iconbtn {min-height:32px;height:32px}
+ .wrap .metric {padding-block:14px}.wrap .chart-toolbar {padding:12px 16px}
+}
+@media(max-width:760px){
+ .wrap .metric {min-height:76px;padding:8px 12px}
+ .wrap .metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .wrap .metric:nth-child(3) {border-left:0}
+ .wrap .metric:nth-child(n+3) {border-top:1px solid var(--line)}
+ .panel .switch button {min-height:44px}
+}

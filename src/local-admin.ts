@@ -1,3 +1,5 @@
+import {handleAdminDraftPreview} from './admin-draft-preview.ts';
+import {handleAdminPublication} from './admin-publication.ts';
 import {inheritedTitleJoin} from './flow-title.ts';
 import {createHash} from 'node:crypto';
 import {createServer, type IncomingMessage, type ServerResponse} from 'node:http';
@@ -134,6 +136,12 @@ async function initialize() {
   return db;
 }
 const files:Record<string,[string,string]>={
+  '/admin/titan-brand.svg':['titan-brand.svg','image/svg+xml'],
+  '/admin/titan.css':['titan.css','text/css'],
+  '/admin/titan-editor.css':['titan-editor.css','text/css'],
+  '/admin/titan-publish.css':['titan-publish.css','text/css'],
+  '/admin/titan-preview.js':['titan-preview.js','text/javascript'],
+  '/admin/release-history.js':['release-history.js','text/javascript'],
   '/admin/':['index.html','text/html'], '/admin/app.js':['app.js','text/javascript'],
   '/admin/review.js':['review.js','text/javascript'], '/admin/approval.js':['approval.js','text/javascript'],
   '/admin/accounts.js':['accounts.js','text/javascript'],
@@ -196,6 +204,8 @@ async function serve(req:IncomingMessage,res:ServerResponse) {
     return res.writeHead(200,{'Content-Type':mime+'; charset=utf-8'}).end(bytes);
   }
   expect(path.startsWith('/admin/api/'),404,'未找到本机后台接口');
+  if(await handleAdminDraftPreview(db,identity,req,res,path,jsonBody)) return;
+  if(await handleAdminPublication(db,identity,req,res,path,jsonBody)) return;
   if(await handleAdminReviews(db,identity,req,res,path,jsonBody,presentDraftInstructions)) return;
   if(await handleAdminKnowledge(db,settings,identity,req,res,url,jsonBody)) return;
   if(req.method==='GET' && path==='/admin/api/session'){

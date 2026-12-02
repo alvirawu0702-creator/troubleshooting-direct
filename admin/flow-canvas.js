@@ -61,33 +61,22 @@ function collectGraph(graph) {
   return {nodes,edges};
 }
 
-// Draw cycles and edges back into previously visited components outside the layers.
-// Reverse DFS finish order is a topological order after removing the feedback edges.
+// Keep the outcomes of a decision on the next visible level, even when other
+// paths converge on one of them later. Cross-level links use the outside lanes.
 function assignRanks(nodes,entry) {
-  let firstRank = 0;
-  function visit(node,group,order) {
-    node.group = group;
-    node.visiting = true;
-    node.rank = firstRank;
-    for (const edge of node.outgoing) {
-      if (edge.to.visiting || (edge.to.group && edge.to.group !== group)) edge.feedback = true;
-      else if (!edge.to.group) visit(edge.to,group,order);
-    }
-    node.visiting = false;
-    order.push(node);
-  }
+  let firstRank=0,sequence=0;
   for (const root of [nodes.get(entry),...nodes.values()]) {
-    if (!root || root.group) continue;
-    const order = [];
-    visit(root,root,order);
-    let last = firstRank;
-    for (const node of order.reverse()) {
-      for (const edge of node.outgoing) {
-        if (!edge.feedback) edge.to.rank = Math.max(edge.to.rank,node.rank+1);
+    if (!root || root.order!==undefined)continue;
+    const queue=[root];root.rank=firstRank;root.order=sequence++;
+    for(let i=0;i<queue.length;i++){
+      const node=queue[i];
+      for(const edge of node.outgoing){
+        if(edge.to.order===undefined){
+          edge.to.rank=node.rank+1;edge.to.order=sequence++;queue.push(edge.to);
+        }else if(edge.to.rank<=node.rank)edge.feedback=true;
       }
-      last = Math.max(last,node.rank);
     }
-    firstRank = last+1;
+    firstRank=queue.at(-1).rank+1;
   }
 }
 
@@ -115,7 +104,7 @@ export function layoutFlow(graph) {
       const parents = node.incoming.filter(edge=>!edge.feedback && edge.from.x!==undefined);
       return [node,parents.length ? parents.reduce((sum,e)=>sum+e.from.x,0)/parents.length : rowWidth/2];
     }));
-    row.sort((a,b)=>centers.get(a)-centers.get(b));
+    row.sort((a,b)=>centers.get(a)-centers.get(b)||a.order-b.order);
     row.forEach((node,index)=>{node.x=MARGIN+((columns-row.length)/2+index)*(CARD_WIDTH+COLUMN_GAP);});
   }
   for (const node of nodes.values()) {
@@ -170,7 +159,7 @@ function heading(node,entry) {
   if (!node.step) return node.title;
   const kind = node.step.kind==='complete' ? '排障完成' : node.step.kind==='stop' ? '停止' : node.step.kind==='resolved' ? '已解决' :
     (node.step.actor==='professional' || node.step.scope==='restricted') ? '专业步骤' : node.outgoing.length>1 ? '判断' : '步骤';
-  return (node.key===entry?'入口 · ':'')+kind+' '+String(node.number).padStart(2,'0');
+  return String(node.number).padStart(2,'0')+'  /  '+kind;
 }
 
 function nodeShape(node,entry) {
@@ -189,12 +178,15 @@ function nodeShape(node,entry) {
   const first=clipped(title,10), second=clipped(first.rest,9);
   const card=svg('rect',{class:'fc-card',x,y,width:CARD_WIDTH,height:CARD_HEIGHT,rx:9});
   const terminal=['stop','resolved','complete'].includes(node.step.kind);
-  const indicator=terminal ? svg('rect',{class:'fc-indicator',x:x+15,y:y+12,width:10,height:10,rx:2}) :
-    node.outgoing.length>1 ? svg('path',{class:'fc-indicator',d:'M '+(x+20)+' '+(y+10)+' l 7 7 -7 7 -7 -7 Z'}) :
-    svg('circle',{class:'fc-indicator',cx:x+20,cy:y+17,r:5});
+  const indicator=svg('rect',{class:'fc-indicator'+(terminal?' fc-terminal':''),x:x+1,y:y+15,width:3,height:45,rx:1});
   group.append(svg('title',{},title),card,indicator,
-    svg('text',{class:'fc-type',x:x+35,y:y+21},label),
+    svg('text',{class:'fc-type',x:x+14,y:y+21},label),
     svg('text',{class:'fc-title',x:x+14,y:y+(first.rest?46:53)},first.text));
+  if(node.key===entry) {
+    group.setAttribute('aria-label','入口 · '+label+'，'+title);
+    group.append(svg('rect',{class:'fc-entry-fill',x:x+CARD_WIDTH-48,y:y+8,width:36,height:19,rx:3}),
+      svg('text',{class:'fc-entry-label',x:x+CARD_WIDTH-30,y:y+22,'text-anchor':'middle'},'入口'));
+  }
   if (first.rest) group.append(svg('text',{class:'fc-title',x:x+14,y:y+66},second.text+(second.rest?'…':'')));
   return group;
 }
@@ -209,7 +201,7 @@ function createButton(label,content,onClick) {
   return button;
 }
 
-export function createFlowCanvas(container,onSelect) {
+export function createFlowCanvas(container,onSelect,addStep) {
   container.classList.add('fc');
   const bar=document.createElement('div');
   bar.className='fc-bar';
@@ -228,7 +220,9 @@ export function createFlowCanvas(container,onSelect) {
     viewport.scrollTo(0,0);
   });
   controls.append(minus,level,plus,fit);
-  bar.append(headingEl,controls);
+  const count=document.createElement('small');
+  bar.append(headingEl,count);
+  if(addStep)bar.append(addStep);
   const viewport=document.createElement('div');
   viewport.className='fc-viewport';
   viewport.tabIndex=0;
@@ -239,7 +233,7 @@ export function createFlowCanvas(container,onSelect) {
   empty.className='fc-empty';
   empty.textContent='添加步骤后，可在此连接流程。';
   viewport.append(sheet,empty);
-  container.replaceChildren(bar,viewport);
+  container.replaceChildren(bar,viewport,controls);
   const markerId='fc-arrow-'+crypto.randomUUID();
   const defs=svg('defs');
   for (const suffix of ['','-on']) {
@@ -276,6 +270,7 @@ export function createFlowCanvas(container,onSelect) {
       rect.top+rect.height/2-box.top-viewport.clientHeight/2);
   }
   function update(graph,selectedId) {
+    count.textContent=graph.steps.length+' 个步骤';
     const next=JSON.stringify([graph.entry,graph.service,(graph.steps || []).map(s=>[s.id,s.title,s.kind,s.actor,s.scope,s.customButtons,
       (s.actions || []).map(a=>[a.label,a.type,a.target,a.url])])]);
     if (next!==signature) {
@@ -307,7 +302,8 @@ export function createFlowCanvas(container,onSelect) {
       if (initial) {
         frame=requestAnimationFrame(()=>{
           if (viewport.clientWidth) {
-            scale=Math.max(.8,Math.min(1,viewport.clientWidth/layout.width));
+            const initialWidth=(Math.min(3,layout.nodes.filter(n=>n.rank===1).length)||1)*(CARD_WIDTH+COLUMN_GAP)-COLUMN_GAP+2*MARGIN;
+            scale=Math.max(.8,Math.min(1,viewport.clientWidth/initialWidth));
             sizeSheet(); focusStep(selection);
           }
         });

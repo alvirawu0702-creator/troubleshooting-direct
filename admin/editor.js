@@ -6,6 +6,9 @@ const style = document.createElement('link');
 style.rel = 'stylesheet';
 style.href = '/admin/editor.css';
 document.head.append(style);
+const titanStyle=style.cloneNode();
+titanStyle.href='/admin/titan-editor.css';
+document.head.append(titanStyle);
 
 const text = (tag, value = '', className = '') => {
   const node = document.createElement(tag);
@@ -57,13 +60,16 @@ export function renderEditor(container, initial, onSave, editorOptions={}) {
   const meta = text('span','','de-meta');
   const status = text('p','','de-status');
   status.setAttribute('role','status');
-  const save = button('保存修改', persist, 'de-save');
-  const back=text('a','返回','de-button de-back');
+  const save = button('保存草稿', persist, 'de-save');
+  const back=text('a','‹  排障流','de-back');
   back.href='#flows';back.setAttribute('aria-label','返回排障流资料库');
   const info = text('div','','de-heading');
-  info.append(title, meta);
+  const stateBadge=text('span','','de-state-badge');
+  const headingLine=text('div','','de-heading-line');
+  headingLine.append(title,stateBadge);info.append(headingLine,meta);
   const tools=text('div','','de-tools');
-  tools.append(back);
+  const preview=button('预览',()=>savedAction(editorOptions.onOpenPreview));
+  const publish=button(draft.editBaseReleaseId?'发布更新':'发布检查',()=>savedAction(editorOptions.onOpenPublish),'de-button de-publish');
   const exportGraph=button('导出草稿 JSON',()=>{
     const blob=new Blob([JSON.stringify(graph,null,2)],{type:'application/json;charset=utf-8'});
     const url=URL.createObjectURL(blob);
@@ -79,11 +85,11 @@ export function renderEditor(container, initial, onSave, editorOptions={}) {
     change();draw();canvas.focusStep(step.id);
     detail.querySelector('input')?.focus({preventScroll:true});
   });
-  tools.append(exportGraph);
   const seriesButton=button('适用系列',openSeries);
   seriesButton.setAttribute('aria-haspopup','dialog');
-  if(editorOptions.seriesCatalog?.length) tools.append(seriesButton);
-  if(editable) tools.append(addStep,save);
+  if(editable && editorOptions.onOpenPublish) tools.append(publish);
+  if(editorOptions.onOpenPreview) tools.append(preview);
+  if(editable) tools.append(save);
   if(editorOptions.canEdit && draft.canEditPublished) tools.append(editPublishedButton(editorOptions.api,draft.id,status,'de-save'));
   top.append(info,tools);
   const workspace = text('div','','de-workspace');
@@ -129,8 +135,22 @@ export function renderEditor(container, initial, onSave, editorOptions={}) {
   languageSelect.setAttribute('aria-describedby',languageHint.id);
   const languageRow=text('div','','de-language');
   languageRow.append(language,languageHint);
-  bar.append(description,languageRow,status);
-  shell.append(top,bar,workspace);
+  const utility=text('div','','de-settings-tools');
+  utility.append(exportGraph);
+  if(editorOptions.seriesCatalog?.length)utility.append(seriesButton);
+  const config=text('div','','de-settings-pane');
+  bar.append(description,languageRow,utility);
+  config.append(bar,settings);config.hidden=true;
+  const tabs=text('div','','de-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','编辑视图');
+  const editTab=button('可视化编辑',()=>switchTab(false),'de-tab');
+  const settingsTab=button('流程设置',()=>switchTab(true),'de-tab');
+  function switchTab(showSettings){
+    workspace.hidden=showSettings;config.hidden=!showSettings;
+    editTab.setAttribute('aria-pressed',String(!showSettings));settingsTab.setAttribute('aria-pressed',String(showSettings));
+    if(showSettings)settings.open=true;
+  }
+  tabs.append(editTab,settingsTab);switchTab(false);
+  shell.append(back,top,status,tabs,workspace,config);
   container.append(shell);
   const canvas = createFlowCanvas(canvasHost, (id,actionId,actionType)=>{
     if (busy) return;
@@ -145,20 +165,23 @@ export function renderEditor(container, initial, onSave, editorOptions={}) {
       const rows=Array.from(detail.querySelectorAll('.de-action'));
       const row=rows.find(r=>r.dataset.actionId===actionId) || rows.find(r=>r.dataset.actionType===actionType);
       const field=row?.querySelector('input[type=url]') || row?.querySelector('input');
+      if(row)row.open=true;
       field?.focus({preventScroll:true});row?.scrollIntoView({block:'center'});
     }
-  });
+  },editable?addStep:null);
 
   function sync() {
     title.textContent=graph.title;
     title.title=graph.title;
     const label=editingPublished?'更新草稿':stale?'更新已过期':draft.state==='published'?'已发布':editable?'草稿':'只读';
-    meta.textContent = label+' · 修订 '+draft.revision+' · '+graph.steps.length+' 步';
+    stateBadge.textContent=label;
+    meta.textContent=[...(graph.seriesCodes || []),serviceTools?.articleLanguageLabel?.(serviceTools.articleLocale(graph)), '修订 '+draft.revision].filter(Boolean).join('  ·  ');
     if(titleInput) titleInput.disabled=busy;
     description.inert=busy;
     languageSelect.disabled=busy || !editable;
     seriesButton.disabled=busy;
     save.disabled = busy || !dirty || !editable;
+    preview.disabled=busy;publish.disabled=busy;
     addStep.disabled = busy || !editable || graph.steps.length>=512;
     detail.inert=busy;
   }
@@ -186,12 +209,14 @@ export function renderEditor(container, initial, onSave, editorOptions={}) {
   function locatePathItem(stepId, actionId) {
     const step=graph.steps.find(s=>s.id===stepId);
     if (!step || busy) return;
+    switchTab(false);
     selected=stepId;
     settings.open=false;
     drawStep(step);
     canvas.update(graph,selected);
     canvas.focusStep(selected);
     const row=Array.from(detail.querySelectorAll('.de-action')).find(el=>el.dataset.actionId===actionId);
+    if(row)row.open=true;
     const facts=row?.querySelector('.de-facts');
     if(facts) facts.open=true;
     const control=facts?.querySelector('summary') || row?.querySelector('input') || detail.querySelector('input');
@@ -385,7 +410,11 @@ export function renderEditor(container, initial, onSave, editorOptions={}) {
     else if(mediaModule){detail.append(mediaSlot);showMedia();}
     if (step.evidence===null) detail.append(evidenceReview(step,'步骤 '+step.id+' 的依据待核对'));
     const attributes=text('details','','de-attributes');
-    attributes.append(text('summary','步骤属性'));
+    const attrsSummary=text('summary','步骤属性');
+    attrsSummary.append(text('small',[
+      ({step:'检查步骤',stop:'停止排障',complete:'排障完成',resolved:'已解决'})[step.kind],
+      step.actor==='professional'?'专业人员':'车主',step.scope==='restricted'?'受限':'通用'].filter(Boolean).join(' · ')));
+    attributes.append(attrsSummary);
     const attrForm=text('div','','de-form');
     const kinds=[['step','检查步骤'],['stop','停止排障']];
     if(serviceDestinations || step.kind==='complete')kinds.push(['complete','排障完成']);
@@ -427,6 +456,12 @@ export function renderEditor(container, initial, onSave, editorOptions={}) {
     detail.append(attributes);
     if (editorOptions.stepButtons || step.kind==='step') drawButtons(step);
     else detail.append(text('p',step.kind==='stop'?'此步骤停止排障并转至售后服务。':'此步骤结束排障。','de-hint de-terminal'));
+    if(step.evidence?.note){
+      const provenance=text('details','','de-attributes');
+      provenance.append(text('summary','步骤依据'),text('p',step.evidence.note,'de-hint'));
+      if(step.evidence.editor)provenance.append(text('p',step.evidence.editor,'de-hint'));
+      detail.append(provenance);
+    }
     if (graph.steps.length>1) detail.append(button('删除此步骤',()=>{
       if (step.id===graph.entry) {status.textContent='请先在流程设置中选择其他入口，再删除此步骤。';return;}
       const incoming=graph.steps.filter(s=>s.id!==step.id && s.actions?.some(a=>a.target===step.id));
@@ -486,14 +521,19 @@ export function renderEditor(container, initial, onSave, editorOptions={}) {
     const add=button('添加按钮',()=>{
       actions.push({id:'a-'+crypto.randomUUID(),label:'新按钮',type:'ticket',evidence:manual()});
       commitButtons();drawStep(step);updateCanvas();
-      const last=detail.querySelector('.de-action:last-of-type input');
-      last?.focus();
+      const last=detail.querySelector('.de-action:last-of-type');
+      if(last){last.open=true;last.querySelector('input')?.focus();}
     },'de-button de-add-action');
     add.disabled=actions.length>=64;
-    const heading=text('h3','按钮配置');
+    const heading=text('h3','按钮与跳转');
     heading.tabIndex=-1;
     header.append(heading,add);
     section.append(header);
+    if(actions.length){
+      const colhead=text('div','','de-action-colhead');
+      colhead.append(text('span','按钮文案'),text('span','目标步骤'));
+      section.append(colhead);
+    }
     if (editorOptions.businessRules && step.gateRole==='tools' && step.sourceBlockIds?.length &&
         graph.steps.some(s=>s!==step && s.kind==='step' && s.gateRole==='tools' && JSON.stringify(s.sourceBlockIds)===JSON.stringify(step.sourceBlockIds))) {
       section.append(text('p','保存后，同一工具清单的其他入口也会使用这些购买按钮。','de-hint'));
@@ -502,10 +542,21 @@ export function renderEditor(container, initial, onSave, editorOptions={}) {
     const options=stepOptions(targets);
     const factNames=usedFactNames();
     for (const [index,action] of actions.entries()) {
-      const row=text('fieldset','','de-action');
+      const row=text('details','','de-action');
       row.dataset.actionId=action.id;
       row.dataset.actionType=action.type;
-      row.append(text('legend','按钮 '+(index+1)));
+      const summary=text('summary','','de-action-summary');
+      const caption=text('span',action.label || '未命名按钮');
+      const targetLabel=text('span');
+      const updateSummary=()=>{
+        caption.textContent=action.label || '未命名按钮';
+        const to=graph.steps.find(s=>s.id===action.target);
+        targetLabel.textContent=to?(String(graph.steps.indexOf(to)+1).padStart(2,'0')+'  '+to.title):
+          ({ticket:'提交工单',store:'查找门店',purchase:'购买工具或配件'})[action.type] || '选择目标步骤';
+      };
+      updateSummary();
+      summary.append(caption,targetLabel,text('span',editable?'编辑':'查看','de-action-open'));
+      row.append(summary);row.addEventListener('input',updateSummary);
       const fieldGrid=text('div','','de-form de-action-fields');
       const destination=text('div','','de-action-targets');
       const externalLink=text('a','','de-button de-purchase-preview');
@@ -612,9 +663,10 @@ export function renderEditor(container, initial, onSave, editorOptions={}) {
     const ids=new Set(graph.steps.map(s=>s.id));
     for (const step of graph.steps) for (const [index,action] of (step.actions || []).entries()) {
       if (!action.label?.trim() || (['continue','resolved'].includes(action.type) && !ids.has(action.target))) {
-        selected=step.id;draw();canvas.focusStep(selected);
+        selected=step.id;switchTab(false);draw();canvas.focusStep(selected);
         status.textContent='请补全“'+step.title+'”中按钮 '+(index+1)+' 的文案和去向。';
         const row=detail.querySelectorAll('.de-action')[index];
+        if(row)row.open=true;
         const invalidField=action.label?.trim() ? row?.querySelectorAll('select')[1] : row?.querySelector('input');
         invalidField?.focus();
         return;
@@ -635,6 +687,12 @@ export function renderEditor(container, initial, onSave, editorOptions={}) {
       if(e.status===409) status.append('。可先导出当前修改，再刷新核对最新版本。');
     }
     finally {busy=false;workspace.inert=false;settings.inert=false;sync();}
+  }
+  async function savedAction(next) {
+    if(!next || busy)return;
+    if(dirty)await persist();
+    if(dirty)return;
+    try{await next(draft);}catch(e){status.textContent=e.message || '操作失败，请稍后重试';}
   }
   draw();
   return {reviewFields:settings,isDirty:()=>dirty,updateKnowledgeTitle(value) {

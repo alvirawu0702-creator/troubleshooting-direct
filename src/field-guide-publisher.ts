@@ -111,6 +111,7 @@ export async function syncPublicReleases(db:Db,config:Publisher) {
 export const publishStatus:{state:string;checkedAt?:string;message?:string;siteOrigin?:string;syncedThrough?:number}={state:'unconfigured'};
 export async function pollFieldGuide(db:Db,settings:AdminSettings,signal:AbortSignal){
   let wake=new AbortController();
+  let lastTarget:string|undefined;
   const onPublish=(source:Db)=>{if(source===db)wake.abort();};
   releaseEvents.on('published',onPublish);
   try {
@@ -120,7 +121,11 @@ export async function pollFieldGuide(db:Db,settings:AdminSettings,signal:AbortSi
         const config=settings.readSecret<Publisher>('field-guide-publisher');
         const url=config && new URL(config.origin);
         const siteOrigin=url?.protocol==='https:' && !url.username && !url.password ? url.origin : undefined;
-        if(publishStatus.siteOrigin!==siteOrigin || !config)delete publishStatus.syncedThrough;
+        if(lastTarget!==config?.origin || !config){
+          delete publishStatus.syncedThrough;
+          publishStatus.state=config?'syncing':'unconfigured';
+        }
+        lastTarget=config?.origin;
         publishStatus.siteOrigin=siteOrigin;
         if(config){
           publishStatus.syncedThrough=await syncPublicReleases(db,config);
