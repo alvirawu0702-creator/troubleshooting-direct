@@ -97,8 +97,8 @@ export function approvalForm(api, status, session) {
         if (!sharedPreview) hints.push('当前地址仅限本机预览。团队使用需要飞书和审批人都能访问的 HTTPS 后台地址。');
         if (!cardCredentials) hints.push('要在飞书卡片中直接审批，请配置卡片回调凭证并订阅回调。');
       }
-      if (siteState==='unconfigured') hints.push('工作台尚未连接网站发布服务。');
-      if (siteState==='retrying') hints.push('网站同步暂未成功，工作台正在重试。');
+      if (siteState==='unconfigured') hints.push('平台尚未连接网站发布服务。');
+      if (siteState==='retrying') hints.push('网站同步暂未成功，平台正在重试。');
       const box=field('connection');box.hidden=!hints.length;
       box.querySelector('p').textContent=hints.join(' ');
       box.querySelector('a').hidden=linked && sharedPreview && cardCredentials;

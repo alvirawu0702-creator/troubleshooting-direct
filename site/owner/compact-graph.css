@@ -1,0 +1,39 @@
+.cg-viewport {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  color: #17263a;
+  background: #f7f9fc url('./compact-graph-assets/grid.png') repeat;
+}
+.cg-viewport.cg-zoom { overflow: auto; overscroll-behavior: contain; }
+.cg-area { position: relative; flex: none; margin: auto; overflow: hidden; }
+.cg-stage { position: absolute; top: 0; left: 0; transform-origin: top left; }
+.cg-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.cg-wire { fill: none; stroke: #79899e; stroke-width: 1.6; stroke-dasharray: 3.4 4; stroke-linecap: round; }
+.cg-caption { font: 12px "Noto Sans SC", system-ui, sans-serif; fill: #425166; stroke: #f7f9fc; stroke-width: 4px; stroke-linejoin: round; paint-order: stroke; }
+button.cg-node {
+  box-sizing: border-box; position: absolute; display: grid;
+  grid-template-columns: 34px minmax(0,1fr); grid-template-rows: auto auto;
+  column-gap: 10px; align-content: center; align-items: center; min-height: 68px;
+  margin: 0; padding: 9px 11px; border: 1px solid #bfc8d3; border-radius: 9px;
+  background: white; box-shadow: 0 3px 5px rgb(28 41 59 / 8%);
+  color: #202938; font: inherit; text-align: start; appearance: none; cursor: pointer;
+}
+button.cg-node:hover, button.cg-node[aria-current=step] { border-color: #4056c6; background-color: #f7f8ff; }
+button.cg-node:focus-visible { outline: 3px solid #344bb0; outline-offset: 2px; z-index: 1; }
+button.cg-node::after { content: ''; position: absolute; inset: var(--cg-hit-inset,0); }
+.cg-badge { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; grid-column: 1; grid-row: 1 / 3; background: var(--node-color); }
+.cg-badge img { display: block; width: 20px; height: 20px; }
+.cg-meta { font: 500 .75rem/1.45 "Noto Sans SC",system-ui,sans-serif; color: #586678; }
+.cg-title { font: 650 1rem/1.38 "Noto Sans SC",system-ui,sans-serif; overflow-wrap: anywhere; }
+.cg-phone button.cg-node { display: flex; flex-direction: column; gap: 4px; align-items: stretch; justify-content: center; border-color: #b5c1cf; border-radius: 8px; padding: 7px 10px; box-shadow: none; }
+.cg-phone .cg-meta { color: var(--node-color); }
+.cg-phone.cg-short button.cg-node { min-height: 76px; }
+.cg-phone .cg-meta::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 5px; vertical-align: .12em; border-radius: 50%; background: var(--node-color); }
+.cg-phone .cg-title { font-size: .875rem; font-weight: 550; }
+.cg-note { grid-column: 2; font: 500 .75rem/1.4 "Noto Sans SC",system-ui,sans-serif; color: #805612; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .cg-viewport { scroll-behavior: auto; } }

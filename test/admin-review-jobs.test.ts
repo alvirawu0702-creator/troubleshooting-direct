@@ -100,7 +100,7 @@ test('本机审核通知仅领取审核任务，按接收人授权发送，重�
     if (body.msg_type==='interactive') {
       assert.equal(content.elements[1].actions.length,1);
       assert.equal(content.elements[1].actions[0].url,previewUrl);
-      assert.match(content.elements[0].text.content,/运行工作台的电脑/);
+      assert.match(content.elements[0].text.content,/运行自助排障平台的电脑/);
       assert.ok(content.elements[0].text.content.includes('已更新的知识名称'));
     } else {
       assert.equal(body.msg_type,'text');

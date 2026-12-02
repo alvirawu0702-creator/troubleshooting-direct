@@ -187,7 +187,7 @@ worker 对照 `BAILIAN_REGION`（beijing 或 singapore）和 `BAILIAN_POLICY_VER
 
 ## 站点读取和统计
 
-网站的 `/guides/{slug}/` 和本机的 `/troubleshoot/{slug}` 都按答案逐步展示已发布的流程。审核预览采用相同的分支规则。车主与维修人员可以使用同一个分步链接。进入标记为专业维修的步骤时，读者会先看到风险提示和原文安全说明，再阅读操作内容并选择下一步。组织成员还可通过 `GET /api/internal/flows/{slug}` 获取同一活动发布号的完整工程师图。
+网站的 `/guides/{slug}/` 和本机的 `/troubleshoot/{slug}` 都按答案逐步展示已发布的流程。审核预览采用相同的分支规则。车主与维修人员可以使用同一个分步链接。进入标记为专业维修的步骤时，读者会先看到风险提示和原文安全说明，再阅读操作内容并选择下一步。经试点授权的门店工程师可从文章简介的「精简版」进入同一发布版本的流程图。
 
 `POST /api/public/releases/{id}/steps/resolve` 接收 `{answers:[{stepId,actionId},…]}`。首次进入传空数组，返回 `kind,stepId,title,body,actions,media` 等当步字段。前端仅保存版本号和有序答案；返回改选时截断后续答案。页面恢复或重新可见时，先隐藏受限内容并复核。服务端返回 `acceptedAnswers` 时按该长度截短路径。必需素材只随已准入的步骤读取，向 `POST /api/public/releases/{id}/media/{assetId}` 传相同答案可取回字节。补充教程位于当步的 `supplements`。对于超时或离线，暂停操作并展示已知服务入口。
 
@@ -219,3 +219,14 @@ npm test
 - Node.js 22.23.5 和独立 PostgreSQL 18.7 环境通过 TypeScript 检查及 28 项自动化测试。HTTP 测试完整执行导入、送审、批准、发布、取步和撤回，外部身份与通知采用测试替身。
 - 真实“14 号报警”Word 原件仅在本机导入。共提取 91 个有序块，b18 和 b19 为两张图片，b33 为教程链接，b53 为 MP4 链接。解析警告为零；重复执行导入后仍保留两项图片素材。
 - 本机 PostgreSQL、回环 HTTP 和无媒体样本下，20 个并发会话持续 25 秒，104,172 次请求全部返回 200。入口、摘要、受限步骤和事件上报的 P95 分别为 6.21、6.61、9.58 和 15.42 毫秒。启用 `REQUEST_LOG=1` 可在目标环境按路由记录耗时与状态码。
+
+
+### 门店精简版试点
+
+车主站和后端同时配置 `FIELD_GUIDE_ENGINEER_ENABLED=1` 开启试点。后端 `FIELD_GUIDE_ENGINEER_ORIGIN` 使用车主站完整 HTTPS origin。将该 origin 下的 `/api/engineer/auth/callback` 登记为已配置飞书应用的 OAuth 回调。变更环境变量后重启对应服务。迁移随服务启动执行，已有工作台会话继续使用原有身份范围。
+
+Melody 管理员可使用已有工作台登录，在同源的 `POST /admin/api/settings/engineer-grant` 提交 `{"openId":"<飞书成员 open_id>","storeId":"<门店编码>","enabled":true}` 或 `false`，携带工作台会话的 CSRF 头和 JSON Content-Type；企业归属使用已绑定的飞书租户。通过独立 API 管理时，管理员在**后端域名**通过现有飞书流程登录，用 `GET /api/auth/me` 核对管理员身份并取得 csrf。保持同源管理员会话，发送 `PUT /api/members/{open_id}/engineer-grant`，请求头包括当前后端 Origin、`X-CSRF-Token` 和 `Content-Type: application/json`。请求体 `{"enabled":true,"storeId":"<门店编码>"}` 授予当前租户成员读取资格；`{"enabled":false}` 撤销资格并注销该成员的工程师会话。成功返回成员 ID 和生效状态。变更记录位于 `audit`（`action='engineer.grant'`），迁移创建的 `engineer_reader_grants`、`engineer_reader_stores` 与组织成员表共同恢复授权。首次授权会登记该门店；已暂停的门店继续保持暂停。管理端 `POST /admin/api/settings/engineer-store` 提交 `{"storeId":"<门店编码>","enabled":false}` 可以暂停整店已登录工程师的图和媒体，恢复时设为 true。独立 API 对应 `PUT /api/engineer-stores/{门店编码}`，请求体为 `{"enabled":false}`。
+
+车主站仅代理 `/api/engineer/auth/{login,callback,me,logout}`、`GET /api/internal/releases/{releaseId}/engineer-view?slug={slug}` 和同版本的 `media/{assetId}?slug={slug}`。专用登录使用验证过的站内 `returnTo`，其值随一次性 PKCE 挑战保存在后端。成功的图响应包括 `flowId`、`slug`、`releaseId`、`graph`；服务器按快照核验文档归属、租户、成员与试点资格。发布新版后可继续读原发布号；禁用返回 404，撤回返回 410。图、媒体和兼容整图直链均启用相同的权限检查。`GET /api/engineer/auth/me` 返回工程师会话 csrf，注销使用同源 `POST /api/engineer/auth/logout`，带 csrf 请求头和 JSON 正文 `{}`。
+
+真实开放前验证匿名（401）、普通组织成员（403）、获授权工程师（200）、错配版本/素材（404）、撤回图及素材（410）和关闭开关（404）。本地联调可将工程师 origin 指向固定的 `http://127.0.0.1:{端口}`，专用 cookie 仍使用 Secure 和 HttpOnly；生产必须使用 HTTPS。

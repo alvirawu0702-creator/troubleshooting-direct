@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="__HTML_LANG__">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>__GUIDE__ · Segway Ride Notes</title>
+  <link rel="stylesheet" href="__SHARED_CSS__">
+  <link rel="stylesheet" href="__GUIDE_CSS__">
+  <link rel="stylesheet" href="/assets/journal/blog.css"><link rel="stylesheet" href="/assets/journal/chrome.css">
+  <script defer src="/assets/owner/language-switch.js"></script>
+  <script type="module" src="__GUIDE_JS__"></script>
+</head>
+<body class="guide-site">
+  __HEADER__
+  <main id="main" class="guide-main">
+    <div class="guide-wrap">
+      <nav class="guide-crumb" aria-label="__BREADCRUMB__"><ol>
+        <li class="support-crumb"><a id="support-crumb" href="/?lang=__LANG__"></a></li>
+        <li><a href="/series/?lang=__LANG__" id="all-series">__DIRECTORY__</a></li>
+        <li id="crumb-series" data-names="__SERIES_NAMES__" hidden><a></a></li>
+        <li aria-current="page" id="crumb-step">__GUIDE__</li>
+      </ol></nav>
+      <article id="intro" hidden>
+        <div class="guide-hero"><div class="guide-copy">
+          <p class="guide-meta"><span id="overview-series" hidden></span>__OVERVIEW__</p>
+          <h1 id="flow-title"></h1>
+          <div id="description" class="guide-description"></div>
+          <div class="guide-ctas">
+            <button id="begin" class="guide-primary" type="button">__BEGIN__</button>
+            <a id="compact-link" class="compact-link" hidden>__COMPACT__</a>
+          </div>
+        </div></div>
+        <section id="cause-box" class="guide-details" hidden aria-labelledby="cause-title">
+          <h2 id="cause-title"></h2><div id="cause"></div>
+        </section>
+      </article>
+      <div id="run">
+        <p id="step-series" class="guide-meta" hidden></p><h1 id="guide-heading"></h1>
+        <div class="guide-grid">
+          <details class="guide-history" id="history"><summary>__PATH__</summary>
+            <ol id="path"></ol><div class="history-home"><a id="intro-link" href="?lang=__LANG__">__OVERVIEW__</a></div></details>
+          <article class="guide-card">
+            <p class="guide-stage" id="stage"></p><h2 id="step-title" tabindex="-1">__LOADING__</h2>
+            <div id="body"></div>
+            <section class="guide-question"><h3 id="question"></h3><div id="actions"></div></section>
+            <nav id="controls" aria-label="__NAV__"></nav>
+          </article>
+        </div>
+      </div>
+      <article id="unavailable" class="guide-unavailable" hidden>
+        <h1 tabindex="-1">__UNAVAILABLE__</h1><p>__BROWSE_HINT__</p>
+        <a href="/series/?lang=__LANG__" class="series-back">__SERIES__</a>
+      </article>
+      <noscript>__NOSCRIPT__</noscript>
+    </div>
+  </main>
+  __FOOTER__
+</body></html>

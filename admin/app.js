@@ -7,7 +7,8 @@ const form = byId('source-form');
 const key = () => crypto.randomUUID();
 const endpoint = '/admin/api';
 const views = ['draft-preview-view','release-view','analytics-view','knowledge-view','library','composer','generation','draft-view','settings','workflow','access','review-view','review-inbox'];
-const routeNames = {'draft-preview-view':'排障流预览','release-view':'发布记录','analytics-view':'排障路径分析','knowledge-view':'知识库',library:'排障流资料库',composer:'生成排障流',generation:'生成进度','draft-view':'编辑草稿',settings:'系统设置',workflow:'排障流生成编排',access:'登录','review-view':'技术审核','review-inbox':'我的审核'};
+const platformName = '自助排障平台';
+const routeNames = {'draft-preview-view':'排障流预览','release-view':'发布记录','analytics-view':'排障路径分析','knowledge-view':'知识目录',library:'排障流资料库',composer:'生成排障流',generation:'生成进度','draft-view':'编辑草稿',settings:'系统设置',workflow:'排障流生成编排',access:'登录','review-view':'技术审核','review-inbox':'我的审核'};
 let disposeReview, disposeDraftPreview;
 let analyticsDashboard;
 let workflowEditor;
@@ -101,7 +102,7 @@ async function api(path, method = 'GET', body, signal) {
   }
   let response;
   try {response = await fetch(endpoint+path,options);}
-  catch {throw new Error('无法连接工作台，请检查本地服务或网络后重试。');}
+  catch {throw new Error('无法连接平台，请检查本地服务或网络后重试。');}
   const result = await response.json().catch(()=>({}));
   if (!response.ok) {
     if (response.status === 401 && session?.authenticated && path !== '/auth/password') {
@@ -359,7 +360,7 @@ function renderList(result) {
     symbol.append(icon(searching ? 'search' : 'flow'));
     empty.append(symbol,node('h3',searching ? '没有匹配的排障流' : '还没有排障流'),
       node('p',searching ? '可调整搜索词或筛选条件后再试。' : '可从已保存的知识创建排障流。'));
-    if (!searching) empty.append(anchor('前往知识库',session.knowledgeModule?'#knowledge':'#import','row-link action-end'));
+    if (!searching) empty.append(anchor('前往知识目录',session.knowledgeModule?'#knowledge':'#import','row-link action-end'));
     list.replaceChildren(empty);
     return;
   }
@@ -468,7 +469,7 @@ function display(view) {
     if (selected) byId(id).setAttribute('aria-current','page');
     else byId(id).removeAttribute('aria-current');
   }
-  document.title = routeNames[view]+' · 排障流生成工作台';
+  document.title = routeNames[view]+' · '+platformName;
 }
 function generationStorageKey() {
   return 'generation:'+JSON.stringify([session.mode,session.tenant,session.id]);
@@ -529,7 +530,7 @@ function watchGeneration(requestKey,request) {
         showFailure(error.message,recentGeneration?.requestKey===requestKey?recentGeneration:null);
         return;
       }
-      message('正在重新连接工作台','暂时无法读取任务状态，将自动重新查询。');
+      message('正在重新连接平台','暂时无法读取任务状态，将自动重新查询。');
       generationPoll=setTimeout(poll,3000);
       return;
     }
@@ -562,7 +563,7 @@ function watchGeneration(requestKey,request) {
   }
   action.hidden=true;
   elapsed.hidden=true;
-  message('正在读取生成状态','正在连接工作台…');
+  message('正在读取生成状态','正在连接平台…');
   generationClock=setInterval(updateClock,1000);
   void poll();
 }
@@ -721,8 +722,8 @@ function renderIdentity() {
   byId('feishu-login').href = session.loginUrl || '/admin/auth/login';
   byId('member-settings').hidden = !linked || !session.canManage;
   byId('header-logout').hidden = !signedIn;
-  say('access-heading',signedIn ? '当前账号没有编辑权限' : '登录工作台');
-  say('access-message',signedIn ? '请联系管理员分配工作台权限。' : session.loginUrl ? '使用所属组织的飞书账号登录。' : '飞书登录尚未配置完成，请切换到账号密码登录。'+(session.missing?.length ? '待补项目为 '+session.missing.join('、')+'。' : ''));
+  say('access-heading',signedIn ? '当前账号没有编辑权限' : '登录'+platformName);
+  say('access-message',signedIn ? '请联系管理员分配平台权限。' : session.loginUrl ? '使用所属组织的飞书账号登录。' : '飞书登录尚未配置完成，请切换到账号密码登录。'+(session.missing?.length ? '待补项目为 '+session.missing.join('、')+'。' : ''));
   say('feishu-state',session.mode==='feishu' ? '已连接飞书' : '尚未连接飞书');
   byId('feishu-state').dataset.connected = String(session.mode==='feishu');
   const role = (session.roles || []).map(r=>roleNames[r] || r);
@@ -813,12 +814,12 @@ function saveKnowledgeApi(clearCredential=false) {
     else if(auth!=='none' && byId('kb-api-credential').value)payload.credential=byId('kb-api-credential').value;
     const config=await api('/settings/knowledge-api','POST',payload);
     renderKnowledgeApi(config);
-    say('kb-api-status',clearCredential?'已移除凭据。':'已保存配置。知识库 API 处于未启用状态。');
+    say('kb-api-status',clearCredential?'已移除凭据。':'已保存配置。企业知识库 API 处于未启用状态。');
   },'kb-api-status');
 }
 byId('kb-api-form').addEventListener('submit',event=>{event.preventDefault();saveKnowledgeApi()});
 byId('kb-api-clear').addEventListener('click',()=>{
-  if(window.confirm('移除已保存的知识库 API 凭据？'))saveKnowledgeApi(true);
+  if(window.confirm('移除已保存的企业知识库 API 凭据？'))saveKnowledgeApi(true);
 });
 async function refreshSettings(name,request) {
   if (loadedSettings.has(name)) return;
@@ -882,7 +883,7 @@ for (const tab of settingsTabs) {
 function configureReviewBack(inboxAllowed) {
   const canEdit = session.canEdit || session.canManage;
   const origin = history.state?.reviewOrigin || appliedHash || '';
-  let target = '#knowledge', label = '返回工作台';
+  let target = '#knowledge', label = '返回知识目录';
   if (canEdit && /^#draft\/[^/]+(?:\/submission)?$/.test(origin)) {
     target = origin; label = '返回流程编辑页';
   } else if (canEdit && /^#flows(?:\/[^/]+)?$/.test(origin)) {
@@ -929,7 +930,7 @@ async function route() {
       byId('review-content').replaceChildren(node('p','正在读取审核单…'));
       const review = await api('/reviews/'+encodeURIComponent(id));
       if (request !== routeRequest) return;
-      if(review.publicationMode==='direct') document.title='直接发布 · 排障流生成工作台';
+      if(review.publicationMode==='direct') document.title='直接发布 · '+platformName;
       disposeReview = renderReview(byId('review-content'),review,{api,session,dateText,refresh:route});
     } else if ((path === 'reviews' && inboxAllowed) || reviewerHome) {
       display('review-inbox');
@@ -949,7 +950,7 @@ async function route() {
       const revision=id && /^v[1-9]\d*$/.test(retrySource||'')?Number(retrySource.slice(1)):undefined;
       await module.show(!id?'list':id==='new'?'new':revision?'revision':'detail',id,revision);
       if(request!==routeRequest)return;
-      document.title=(!id?'知识库':id==='new'?'新建知识':revision?'来源知识 · V'+revision:'知识详情')+' · 排障流生成工作台';
+      document.title=(!id?routeNames['knowledge-view']:id==='new'?'新建知识':revision?'来源知识 · V'+revision:'知识详情')+' · '+platformName;
     } else if(session.knowledgeModule && path==='import' && !retrySource) {
       let knowledgeId;
       if(id) {
@@ -1063,7 +1064,7 @@ async function route() {
         byId('approval-authorize').hidden=false;
       }
       const feedback = {cancelled:'飞书验证已取消，可重新验证。',failed:'飞书验证未完成，请检查应用配置与回调地址。',expired:'飞书验证已过期，请重新发起。',mismatch:'飞书身份与指定企业或管理员不匹配，请检查后重试。'};
-      const causes = {tenant:'登录账号所属企业与填写的 Tenant Key 不一致。请核对企业标识并使用该企业的飞书账号。',admin:'当前飞书账号与指定的首位管理员 Open ID 不一致。请核对同一应用下的 Open ID。',session:'本次验证与发起验证的浏览器会话不一致。请使用同一浏览器和工作台地址重新验证。',disabled:'当前成员已停用。请联系管理员核对成员权限。',identity:'未能取得所需的飞书身份信息。请核对应用授权与可用范围。'};
+      const causes = {tenant:'登录账号所属企业与填写的 Tenant Key 不一致。请核对企业标识并使用该企业的飞书账号。',admin:'当前飞书账号与指定的首位管理员 Open ID 不一致。请核对同一应用下的 Open ID。',session:'本次验证与发起验证的浏览器会话不一致。请使用同一浏览器和平台地址重新验证。',disabled:'当前成员已停用。请联系管理员核对成员权限。',identity:'未能取得所需的飞书身份信息。请核对应用授权与可用范围。'};
       feedback.mismatch = causes[new URLSearchParams(location.search).get('cause')] || feedback.mismatch;
       if (tab === 'feishu' && !id && feedback[outcome]) {byId('feishu-config').open = true;say('feishu-status',feedback[outcome],true);}
     } else {
@@ -1296,7 +1297,7 @@ async function connect() {
     renderIdentity();
     showModelStatus();
     await route();
-  } catch (error) {say('global-status','工作台连接失败。'+error.message+' 刷新页面可重试。',true);}
+  } catch (error) {say('global-status','平台连接失败。'+error.message+' 刷新页面可重试。',true);}
 }
 connect();
 

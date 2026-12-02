@@ -9,6 +9,17 @@ test('OAuth binds the browser and a single-use state; protected writes require c
   t.after(()=>db.close());
   await migrate(db);
   const cfg={appId:'cli_test',appSecret:'test-only',tenantKey:'org-test',origin:'https://flow.example',redirectUri:'https://flow.example/api/auth/callback'};
+  const previous=process.env.NODE_ENV;
+  const localReader={...cfg,engineerReader:true,origin:'http://127.0.0.1:4199',redirectUri:'http://127.0.0.1:4199/api/engineer/auth/callback'};
+  try {
+    process.env.NODE_ENV='test';
+    const loop=await createAuth(db,localReader).startLogin();
+    assert.match(loop.setCookie,/^__Host-flow-engineer-login=.*; Path=\/; Secure; HttpOnly/);
+    const unsuitable=[{...localReader,redirectUri:localReader.origin+'/other'}, {...localReader,origin:'http://reader.example',redirectUri:'http://reader.example/api/engineer/auth/callback'}];
+    for(const config of unsuitable)await assert.rejects(createAuth(db,config).startLogin(),{status:503});
+    process.env.NODE_ENV='production';
+    await assert.rejects(createAuth(db,localReader).startLogin(),{status:503});
+  } finally { if(previous===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=previous; }
   const userToken='mock-provider-token';
   let org=cfg.tenantKey;
   let exchanges=0;

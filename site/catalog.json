@@ -1,0 +1,461 @@
+[
+  {
+    "id": "K135A",
+    "officialId": "1851183034155667457",
+    "name": "MAX G3",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1740552006264_MaxG3.png",
+    "seriesId": "K135",
+    "group": "Ninebot eKickScooter MAX G3 Series",
+    "sort": 0,
+    "localImage": "/assets/catalog/3ca81081e63c87e58e.webp"
+  },
+  {
+    "id": "K135B",
+    "officialId": "2008358132911706114",
+    "name": "Segway eKickscooter Ninebot MAX G3 Plus",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1787297239560_MAX.png",
+    "seriesId": "K135",
+    "group": "Ninebot eKickScooter MAX G3 Series",
+    "sort": 1,
+    "localImage": "/assets/catalog/23b4f3776cef10e7fa.webp"
+  },
+  {
+    "id": "K145A",
+    "officialId": "1853788971456532482",
+    "name": "Ninebot KickScooter E3",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1746611697714_E3PROninebot.png",
+    "seriesId": "K145",
+    "group": "Ninebot KickScooter E3 Series",
+    "localImage": "/assets/catalog/9e45d6c140fabd12a7.webp"
+  },
+  {
+    "id": "K145B",
+    "officialId": "1853788972102455297",
+    "name": "Ninebot KickScooter E3 Pro",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1746612409239_E3PROninebot.png",
+    "seriesId": "K145",
+    "group": "Ninebot KickScooter E3 Series",
+    "localImage": "/assets/catalog/7c9daa431628983adb.webp"
+  },
+  {
+    "id": "K145C",
+    "officialId": "2013431560611041282",
+    "name": "Ninebot KickScooter E3 GO",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1792639159423_E3GOSEGWAY.png",
+    "seriesId": "K145",
+    "group": "Ninebot KickScooter E3 Series",
+    "localImage": "/assets/catalog/1141c95cc28a9803bb.webp"
+  },
+  {
+    "id": "K106A",
+    "officialId": "1729745705818787842",
+    "name": "Segway SuperScooter GT3",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1748250410111_1736216624167_GT3.png",
+    "seriesId": "K106",
+    "group": "Segway SuperScooter GT3 Series",
+    "sort": 0,
+    "localImage": "/assets/catalog/f83344507d6e88c911.webp"
+  },
+  {
+    "id": "K106B",
+    "officialId": "1853687595725361154",
+    "name": "Segway SuperScooter GT3 Pro",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1736216624167_GT3.png",
+    "seriesId": "K106",
+    "group": "Segway SuperScooter GT3 Series",
+    "sort": 1,
+    "localImage": "/assets/catalog/56a281b83de6eb97e5.webp"
+  },
+  {
+    "id": "K137A",
+    "officialId": "1851183653799989250",
+    "name": "Segway eKickScooter Ninebot F3",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1730882996195_img%EF%BC%8Flight%EF%BC%8Fequipment%EF%BC%8F355%EF%BC%8A312%EF%BC%8Fscooter%EF%BC%8FF3%402x.png",
+    "seriesId": "K137",
+    "group": "Segway eKickscooter Ninebot F3 Series",
+    "sort": 0,
+    "localImage": "/assets/catalog/caa39fe03f885e04e1.webp"
+  },
+  {
+    "id": "K137B",
+    "officialId": "1853788970340847618",
+    "name": "Segway eKickScooter Ninebot F3 Pro",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1730882671156_img%EF%BC%8Flight%EF%BC%8Fequipment%EF%BC%8F355%EF%BC%8A312%EF%BC%8Fscooter%EF%BC%8FF3%20pro%402x.png",
+    "seriesId": "K137",
+    "group": "Segway eKickscooter Ninebot F3 Series",
+    "sort": 1,
+    "localImage": "/assets/catalog/f39dbbe5baab9f7f6e.webp"
+  },
+  {
+    "id": "K139A",
+    "officialId": "1798678037834371074",
+    "name": "Segway ZT3 Pro",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1725419158176_ZT3%20Pro-light-2x.png",
+    "seriesId": "K139",
+    "group": "Segway ZT3 Series",
+    "localImage": "/assets/catalog/2d53fd4c242861892a.webp"
+  },
+  {
+    "id": "K089A",
+    "officialId": "1729744133835591681",
+    "name": "Ninebot KickScooter E2",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1702204871043_%E4%B9%9D%E5%8F%B7%E7%94%B5%E5%8A%A8%E6%BB%91%E6%9D%BF%E8%BD%A6E2%3AE2Plus%E8%93%9D%E7%89%99%E5%B9%BF%E6%92%AD.png",
+    "seriesId": "K089",
+    "group": "Ninebot KickScooter E2 Series (DLX 2 Pro/DLX 2 Plus included)",
+    "sort": 0,
+    "localImage": "/assets/catalog/9c01801c12f1b26d77.webp"
+  },
+  {
+    "id": "K089E",
+    "officialId": "1729744225015566338",
+    "name": "Ninebot KickScooter E2 Pro (DLX 2 Pro included)",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1702205233058_E2Pro%E8%93%9D%E7%89%99%E6%90%9C%E7%B4%A2.png",
+    "seriesId": "K089",
+    "group": "Ninebot KickScooter E2 Series (DLX 2 Pro/DLX 2 Plus included)",
+    "sort": 1,
+    "localImage": "/assets/catalog/debe94f49d08e006b8.webp"
+  },
+  {
+    "id": "K089B",
+    "officialId": "1817017332308512770",
+    "name": "Ninebot KickScooter E2 Plus (DLX 2 Plus included)",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1738745588595_E2II.png",
+    "seriesId": "K089",
+    "group": "Ninebot KickScooter E2 Series (DLX 2 Pro/DLX 2 Plus included)",
+    "sort": 2,
+    "localImage": "/assets/catalog/5cb5b9f86d97935af1.webp"
+  },
+  {
+    "id": "K097A",
+    "officialId": "1729744640071307266",
+    "name": "Ninebot KickScooter F2",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1702205268245_%E4%B9%9D%E5%8F%B7%E7%94%B5%E5%8A%A8%E6%BB%91%E6%9D%BF%E8%BD%A6F2%E8%93%9D%E7%89%99%E5%B9%BF%E6%92%AD.png",
+    "seriesId": "K097",
+    "group": "Ninebot KickScooter F2 Series",
+    "localImage": "/assets/catalog/2b884876818e5afae0.webp"
+  },
+  {
+    "id": "K097B",
+    "officialId": "1729744731322585090",
+    "name": "Ninebot KickScooter F2 Plus",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1702205573791_%E4%B9%9D%E5%8F%B7%E7%94%B5%E5%8A%A8%E6%BB%91%E6%9D%BF%E8%BD%A6F2%20Plus%E8%93%9D%E7%89%99%E5%B9%BF%E6%92%AD.png",
+    "seriesId": "K097",
+    "group": "Ninebot KickScooter F2 Series",
+    "localImage": "/assets/catalog/c3b5d3db69f729682c.webp"
+  },
+  {
+    "id": "K097C",
+    "officialId": "1729744796334297090",
+    "name": "Ninebot KickScooter F2 Pro",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1702205412376_%E4%B9%9D%E5%8F%B7%E7%94%B5%E5%8A%A8%E6%BB%91%E6%9D%BF%E8%BD%A6F2%20Pro%E8%93%9D%E7%89%99%E5%B9%BF%E6%92%AD.png",
+    "seriesId": "K097",
+    "group": "Ninebot KickScooter F2 Series",
+    "localImage": "/assets/catalog/130cae7805654d3164.webp"
+  },
+  {
+    "id": "K105A",
+    "officialId": "1729745242004262913",
+    "name": "Ninebot KickScooter Max G2",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1702205310575_%E4%B9%9D%E5%8F%B7%E7%94%B5%E5%8A%A8%E6%BB%91%E6%9D%BF%E8%BD%A6MAX%20G2%E8%93%9D%E7%89%99%E5%B9%BF%E6%92%AD.png",
+    "seriesId": "K105",
+    "group": "Ninebot KickScooter Max G2 Series",
+    "localImage": "/assets/catalog/b66b38784c4398acdd.webp"
+  },
+  {
+    "id": "K138C",
+    "officialId": "1793167662294241282",
+    "name": "Ninebot Kids eKickscooter C2 Pro",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1716359957926_%E7%BA%AF%E4%BE%A7_1w%201%201.png",
+    "seriesId": "K138",
+    "group": "Ninebot Kids eKickscooter C2 Series (DLX 2 included)",
+    "sort": 0,
+    "localImage": "/assets/catalog/26396731b0293489cc.webp"
+  },
+  {
+    "id": "K138B",
+    "officialId": "1888045380354183170",
+    "name": "Ninebot Kids eKickscooter C2 (DLX 2 included)",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1751606524877_C2xilie.png",
+    "seriesId": "K138",
+    "group": "Ninebot Kids eKickscooter C2 Series (DLX 2 included)",
+    "sort": 1,
+    "localImage": "/assets/catalog/8bad4701af10d2c6eb.webp"
+  },
+  {
+    "id": "K138A",
+    "officialId": "1888045380601647106",
+    "name": "Ninebot Kids eKickscooter C2 Lite",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1751606511014_C2litexilie.png",
+    "seriesId": "K138",
+    "group": "Ninebot Kids eKickscooter C2 Series (DLX 2 included)",
+    "sort": 2,
+    "localImage": "/assets/catalog/a98eff57e8cd8cea80.webp"
+  },
+  {
+    "id": "K138D",
+    "officialId": "2027927077998432257",
+    "name": "Segway Ninebot Electric Scooter C2 GO",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1785899158852_C2GO_DKN_v04_0001_under_500KB.png",
+    "seriesId": "K138",
+    "group": "Ninebot Kids eKickscooter C2 Series (DLX 2 included)",
+    "sort": 3,
+    "localImage": "/assets/catalog/9d5b6fd93e1d87ead4.webp"
+  },
+  {
+    "id": "K042A",
+    "officialId": "1729745635933294593",
+    "name": "Segway SuperScooter GT1",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1702206134211_%E8%B6%85%E7%BA%A7%E6%BB%91%E6%9D%BF%E8%BD%A6GT1%E8%93%9D%E7%89%99%E5%B9%BF%E6%92%AD.png",
+    "seriesId": "K042",
+    "group": "Segway SuperScooter Series",
+    "sort": 0,
+    "localImage": "/assets/catalog/252868dbbcf2fe18e4.webp"
+  },
+  {
+    "id": "K028B",
+    "officialId": "1733801267111137282",
+    "name": "Segway SuperScooter GT2",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1702205529995_%E8%B6%85%E7%BA%A7%E6%BB%91%E6%9D%BF%E8%BD%A6GT2%E8%93%9D%E7%89%99%E5%B9%BF%E6%92%AD.png",
+    "seriesId": "K042",
+    "group": "Segway SuperScooter Series",
+    "sort": 2,
+    "localImage": "/assets/catalog/5fa7a6bbdc8da41409.webp"
+  },
+  {
+    "id": "K067A",
+    "officialId": "1729744929574752258",
+    "name": "Segway KickScooter P65",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1702205893653_%E8%B5%9B%E6%A0%BC%E5%A8%81%E7%94%B5%E5%8A%A8%E6%BB%91%E6%9D%BF%E8%BD%A6P65%E8%93%9D%E7%89%99%E5%B9%BF%E6%92%AD.png",
+    "seriesId": "K067",
+    "group": "Segway KickScooter P Series",
+    "localImage": "/assets/catalog/e32b83cfc43d8732e4.webp"
+  },
+  {
+    "id": "K067B",
+    "officialId": "1729744997220487170",
+    "name": "Segway KickScooter P100S",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1702205324108_%E8%B5%9B%E6%A0%BC%E5%A8%81%E7%94%B5%E5%8A%A8%E6%BB%91%E6%9D%BF%E8%BD%A6P100S%E8%93%9D%E7%89%99%E5%B9%BF%E6%92%AD.png",
+    "seriesId": "K067",
+    "group": "Segway KickScooter P Series",
+    "localImage": "/assets/catalog/569134c1820a5a66fb.webp"
+  },
+  {
+    "id": "K025A",
+    "officialId": "1729745083040141314",
+    "name": "Ninebot KickScooter Max G30",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1702205322899_%E4%B9%9D%E5%8F%B7%E7%94%B5%E5%8A%A8%E6%BB%91%E6%9D%BF%E8%BD%A6%20Max%E8%93%9D%E7%89%99%E5%B9%BF%E6%92%AD.png",
+    "seriesId": "K025",
+    "group": "Ninebot KickScooter Max Series",
+    "localImage": "/assets/catalog/27e124f4033529790f.webp"
+  },
+  {
+    "id": "K025C",
+    "officialId": "1729745171837751298",
+    "name": "Ninebot KickScooter Max G65",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1702205889681_%E4%B9%9D%E5%8F%B7%E7%94%B5%E5%8A%A8%E6%BB%91%E6%9D%BF%E8%BD%A6G65%E8%93%9D%E7%89%99%E5%B9%BF%E6%92%AD.png",
+    "seriesId": "K025",
+    "group": "Ninebot KickScooter Max Series",
+    "localImage": "/assets/catalog/256edfca9298ac8e36.webp"
+  },
+  {
+    "id": "K064E",
+    "officialId": "1729743477955497985",
+    "name": "Ninebot KickScooter D18",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1702204888830_%E4%B9%9D%E5%8F%B7%E7%94%B5%E5%8A%A8%E6%BB%91%E6%9D%BF%E8%BD%A6D18%E8%93%9D%E7%89%99%E5%B9%BF%E6%92%AD.png",
+    "seriesId": "K064",
+    "group": "Ninebot KickScooter D Series",
+    "localImage": "/assets/catalog/6af73f5721253d8eb3.webp"
+  },
+  {
+    "id": "K064F",
+    "officialId": "1729743588093726722",
+    "name": "Ninebot KickScooter D28",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1702205124290_%E4%B9%9D%E5%8F%B7%E7%94%B5%E5%8A%A8%E6%BB%91%E6%9D%BF%E8%BD%A6D28%E8%93%9D%E7%89%99%E5%B9%BF%E6%92%AD.png",
+    "seriesId": "K064",
+    "group": "Ninebot KickScooter D Series",
+    "localImage": "/assets/catalog/c63567a54533a042f8.webp"
+  },
+  {
+    "id": "K064D",
+    "officialId": "1729743665621241857",
+    "name": "Ninebot KickScooter D38",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1702205157996_%E4%B9%9D%E5%8F%B7%E7%94%B5%E5%8A%A8%E6%BB%91%E6%9D%BF%E8%BD%A6D38%E8%93%9D%E7%89%99%E5%B9%BF%E6%92%AD.png",
+    "seriesId": "K064",
+    "group": "Ninebot KickScooter D Series",
+    "localImage": "/assets/catalog/228984983ab229c778.webp"
+  },
+  {
+    "id": "K064B",
+    "officialId": "1773530370729709570",
+    "name": "Ninebot KickScooter D40",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1712043879751_%E5%9B%BE%E7%89%872%201.png",
+    "seriesId": "K064",
+    "group": "Ninebot KickScooter D Series",
+    "localImage": "/assets/catalog/f14ffc0448b069c9a3.webp"
+  },
+  {
+    "id": "K023A",
+    "officialId": "1729743263718838273",
+    "name": "Ninebot KickScooter Air",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1702204565193_%E4%B9%9D%E5%8F%B7%E7%94%B5%E5%8A%A8%E6%BB%91%E6%9D%BF%E8%BD%A6%20Air%E8%93%9D%E7%89%99%E5%B9%BF%E6%92%AD.png",
+    "seriesId": "K023",
+    "group": "Ninebot KickScooter Air Series",
+    "localImage": "/assets/catalog/bf9db911876be750c5.webp"
+  },
+  {
+    "id": "K014A",
+    "officialId": "1729744476048855041",
+    "name": "Ninebot KickScooter E22",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1702205240093_%E4%B9%9D%E5%8F%B7%E7%94%B5%E5%8A%A8%E6%BB%91%E6%9D%BF%E8%BD%A6%20E%E8%93%9D%E7%89%99%E5%B9%BF%E6%92%AD.png",
+    "seriesId": "K014",
+    "group": "Ninebot KickScooter ES Series",
+    "sort": 0,
+    "localImage": "/assets/catalog/4eb35f52c396590cf9.webp"
+  },
+  {
+    "id": "K014B",
+    "officialId": "1934490967630942210",
+    "name": "Ninebot KickScooter E25",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1750762450431_E25light.png",
+    "seriesId": "K014",
+    "group": "Ninebot KickScooter ES Series",
+    "sort": 1,
+    "localImage": "/assets/catalog/a154546d1d9b71c305.webp"
+  },
+  {
+    "id": "K014C",
+    "officialId": "1934491174582095874",
+    "name": "Ninebot KickScooter E45",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1750761774181_E45light.png",
+    "seriesId": "K014",
+    "group": "Ninebot KickScooter ES Series",
+    "sort": 2,
+    "localImage": "/assets/catalog/d0a089bedc284ec9ce.webp"
+  },
+  {
+    "id": "K014D",
+    "officialId": "1729744574178791425",
+    "name": "Ninebot KickScooter ES1",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1702205017934_%E4%B9%9D%E5%8F%B7%E7%94%B5%E5%8A%A8%E6%BB%91%E6%9D%BF%E8%BD%A6ES%E8%93%9D%E7%89%99%E5%B9%BF%E6%92%AD.png",
+    "seriesId": "K014",
+    "group": "Ninebot KickScooter ES Series",
+    "sort": 3,
+    "localImage": "/assets/catalog/42f89e4b5263cd2ccc.webp"
+  },
+  {
+    "id": "K014F",
+    "officialId": "1936981083721043970",
+    "name": "Ninebot KickScooter ES2",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1750669511024_ES2light.png",
+    "seriesId": "K014",
+    "group": "Ninebot KickScooter ES Series",
+    "sort": 4,
+    "localImage": "/assets/catalog/c329d0720889e1bd6b.webp"
+  },
+  {
+    "id": "K014G",
+    "officialId": "1936981192290603009",
+    "name": "Ninebot KickScooter ES3",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1750669722861_ES3light.png",
+    "seriesId": "K014",
+    "group": "Ninebot KickScooter ES Series",
+    "sort": 5,
+    "localImage": "/assets/catalog/96a1092d14b51b163e.webp"
+  },
+  {
+    "id": "K014H",
+    "officialId": "1936981301661274114",
+    "name": "Ninebot KickScooter ES4",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1750669259017_ES4light.png",
+    "seriesId": "K014",
+    "group": "Ninebot KickScooter ES Series",
+    "sort": 6,
+    "localImage": "/assets/catalog/e9a5938e754e21b017.webp"
+  },
+  {
+    "id": "K049A",
+    "officialId": "1729742923950854145",
+    "name": "Ninebot KickScooter F20",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1702204856956_%E4%B9%9D%E5%8F%B7%E7%94%B5%E5%8A%A8%E6%BB%91%E6%9D%BF%E8%BD%A6%20F%E8%93%9D%E7%89%99%E5%B9%BF%E6%92%AD.png",
+    "seriesId": "K049",
+    "group": "Ninebot KickScooter F Series",
+    "sort": 0,
+    "localImage": "/assets/catalog/9ad41f3736b9ebc0e3.webp"
+  },
+  {
+    "id": "K049B",
+    "officialId": "1934485063284035585",
+    "name": "Ninebot KickScooter F30",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1750668597438_F30_light.png",
+    "seriesId": "K049",
+    "group": "Ninebot KickScooter F Series",
+    "sort": 1,
+    "localImage": "/assets/catalog/47520b59240a485051.webp"
+  },
+  {
+    "id": "K049C",
+    "officialId": "1934486099205820418",
+    "name": "Ninebot KickScooter F40",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1750668362312_F40light.png",
+    "seriesId": "K049",
+    "group": "Ninebot KickScooter F Series",
+    "sort": 2,
+    "localImage": "/assets/catalog/1bf26e9f1a8dbc7019.webp"
+  },
+  {
+    "id": "K049H",
+    "officialId": "1934486754079281153",
+    "name": "Ninebot KickScooter F65",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1750668656116_F65light.png",
+    "seriesId": "K049",
+    "group": "Ninebot KickScooter F Series",
+    "sort": 3,
+    "localImage": "/assets/catalog/48a787b5cc3ef1de6a.webp"
+  },
+  {
+    "id": "K031B",
+    "officialId": "1733003380294422529",
+    "name": "Ninebot Kids eKickscooter E12",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1702347306446_C8C10.png",
+    "seriesId": "K031",
+    "group": "Ninebot Kids eKickscooter E Series",
+    "localImage": "/assets/catalog/afffaf3a4d74064795.webp"
+  },
+  {
+    "id": "K031C",
+    "officialId": "1733004084492898305",
+    "name": "Ninebot Kids eKickscooter E8",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1734338983347_erhuaE.png",
+    "seriesId": "K031",
+    "group": "Ninebot Kids eKickscooter E Series",
+    "localImage": "/assets/catalog/cf55c05cbedad7b529.webp"
+  },
+  {
+    "id": "K031A",
+    "officialId": "1869281568300339201",
+    "name": "Ninebot Kids eKickscooter E10",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1734683395531_E10.png",
+    "seriesId": "K031",
+    "group": "Ninebot Kids eKickscooter E Series",
+    "localImage": "/assets/catalog/f2555d104602bade3b.webp"
+  },
+  {
+    "id": "K051A",
+    "officialId": "1733003715125841921",
+    "name": "Ninebot Kids eKickscooter A",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1734339061673_A.png",
+    "seriesId": "K051",
+    "group": "Ninebot Kids eKickscooter A Series",
+    "localImage": "/assets/catalog/7ed8d65f6ec172fa27.webp"
+  },
+  {
+    "id": "K052A",
+    "officialId": "1869277920033378306",
+    "name": "Ninebot Kids eKickscooter C",
+    "imageUrl": "https://ninebot-oms-oss-produce-public-eu.s3-accelerate.amazonaws.com/device-config/category/1734683429179_C8C10.png",
+    "seriesId": "K052",
+    "group": "Ninebot Kids eKickscooter C Series",
+    "sort": 0,
+    "localImage": "/assets/catalog/c98d6de89394a56f90.webp"
+  }
+]

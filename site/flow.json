@@ -1,0 +1,241 @@
+{
+  "id": "vehicle-alarm-14",
+  "version": "1",
+  "start": "breaker",
+  "nodes": {
+    "breaker": {
+      "title": "确认车辆配置",
+      "stage": "基础排查",
+      "blocks": [
+        {
+          "kind": "text",
+          "text": "先确定车辆是否带有空气开关，以便显示适用的重启方式。"
+        }
+      ],
+      "question": "你的车辆有空气开关吗？",
+      "choices": [
+        {
+          "id": "yes",
+          "label": "有空气开关",
+          "to": "restart-breaker"
+        },
+        {
+          "id": "no",
+          "label": "没有空气开关",
+          "to": "credential"
+        }
+      ]
+    },
+    "credential": {
+      "title": "确认重启条件",
+      "stage": "基础排查",
+      "blocks": [
+        {
+          "kind": "text",
+          "text": "没有空气开关的车辆需要已设置开机密码，或持有配套 NFC 卡。"
+        }
+      ],
+      "question": "你具备其中任一项吗？",
+      "choices": [
+        {
+          "id": "ready",
+          "label": "有密码或配套 NFC 卡",
+          "to": "restart-key"
+        },
+        {
+          "id": "neither",
+          "label": "两项都没有",
+          "to": "service"
+        }
+      ]
+    },
+    "restart-breaker": {
+      "title": "重启后检查仪表",
+      "stage": "基础排查",
+      "blocks": [
+        {
+          "kind": "list",
+          "items": [
+            "关闭车辆电源。",
+            "打开座桶，将空气开关拨至 OFF。",
+            "等待至少 2 分钟，再将空气开关拨回 ON。",
+            "重新开机，观察仪表。"
+          ]
+        },
+        {
+          "kind": "media",
+          "items": [
+            "breaker1",
+            "breaker2"
+          ]
+        }
+      ],
+      "question": "14 号故障码消失了吗？",
+      "choices": [
+        {
+          "id": "cleared",
+          "label": "已消失",
+          "to": "solved"
+        },
+        {
+          "id": "persists",
+          "label": "仍然显示 14 号报警",
+          "to": "model"
+        }
+      ]
+    },
+    "restart-key": {
+      "title": "重启后检查仪表",
+      "stage": "基础排查",
+      "blocks": [
+        {
+          "kind": "list",
+          "items": [
+            "在手机蓝牙设置中取消与车辆的配对。",
+            "确认车辆已关机，仪表无显示。",
+            "长按 AUTO 键 8 秒，听到提示音后松开；中途出现密码界面时保持长按。",
+            "按平时的方式开机，查看仪表。"
+          ]
+        }
+      ],
+      "question": "14 号故障码消失了吗？",
+      "choices": [
+        {
+          "id": "cleared",
+          "label": "已消失",
+          "to": "solved"
+        },
+        {
+          "id": "persists",
+          "label": "仍然显示 14 号报警",
+          "to": "model"
+        }
+      ]
+    },
+    "solved": {
+      "title": "本次排查已解决问题",
+      "stage": "排查结果",
+      "blocks": [
+        {
+          "kind": "text",
+          "text": "你已确认仪表上的 14 号故障码消失。可在路径记录中回看或修改刚才的选择。"
+        }
+      ],
+      "question": "",
+      "choices": []
+    },
+    "model": {
+      "title": "确认校准是否适用",
+      "stage": "车型判断",
+      "blocks": [
+        {
+          "kind": "text",
+          "text": "油门转把校准仅适用于鼹鼠控车型。"
+        }
+      ],
+      "question": "你已确认车辆是鼹鼠控车型吗？",
+      "choices": [
+        {
+          "id": "confirmed",
+          "label": "已确认是鼹鼠控车型",
+          "to": "calibrate"
+        },
+        {
+          "id": "other",
+          "label": "其他车型或无法确认",
+          "to": "support"
+        }
+      ]
+    },
+    "service": {
+      "title": "停止本次检查",
+      "stage": "检查结果",
+      "blocks": [
+        {
+          "kind": "text",
+          "text": "当前车辆缺少本次重启需要的凭证。请停在这一步，记下仪表提示和做过的检查，交给维修人员。"
+        }
+      ],
+      "question": "",
+      "choices": [
+        {
+          "id": "support",
+          "label": "整理维修笔记",
+          "to": "support"
+        }
+      ]
+    },
+    "calibrate": {
+      "title": "打开油门转把校准",
+      "stage": "车型适用操作",
+      "blocks": [
+        {
+          "kind": "text",
+          "text": "已确认是鼹鼠控车型时，请打开九号出行 App，进入「更多功能 → 油门转把校准」。"
+        }
+      ],
+      "question": "如果仍需帮助，你想如何继续？",
+      "choices": [
+        {
+          "id": "support",
+          "label": "整理维修笔记",
+          "to": "support"
+        }
+      ]
+    },
+    "support": {
+      "title": "给维修人员的笔记",
+      "stage": "检查结果",
+      "blocks": [
+        {
+          "kind": "text",
+          "text": "记录故障码 14、转把反应和最后做过的检查。联系维修人员时，把这些观察一并说明。"
+        }
+      ],
+      "question": "",
+      "choices": []
+    },
+    "ticket": {
+      "title": "给维修人员的笔记",
+      "stage": "检查结果",
+      "blocks": [
+        {
+          "kind": "text",
+          "text": "记录故障码 14、转把反应和最后做过的检查。联系维修人员时，把这些观察一并说明。"
+        }
+      ],
+      "question": "",
+      "choices": []
+    },
+    "stores": {
+      "title": "给维修人员的笔记",
+      "stage": "检查结果",
+      "blocks": [
+        {
+          "kind": "text",
+          "text": "记录故障码 14、转把反应和最后做过的检查。联系维修人员时，把这些观察一并说明。"
+        }
+      ],
+      "question": "",
+      "choices": []
+    }
+  },
+  "media": {
+    "breaker1": {
+      "caption": "文章配图 1 · 有空气开关车型",
+      "url": "/assets/breaker-1.jpg"
+    },
+    "breaker2": {
+      "caption": "文章配图 2 · 有空气开关车型",
+      "url": "/assets/breaker-2.png"
+    }
+  },
+  "title": "14 号报警 / 油门转把异常",
+  "product": "电动车 · 仪表故障码",
+  "intro": "彩屏车型的仪表显示“油门转把异常”。普通仪表会出现扳手图标，并显示故障代码 14。",
+  "symptoms": [
+    "拧动油门后没有响应，或行驶缓慢。",
+    "没有拧动油门时，车辆仍向前移动。"
+  ],
+  "notice": "若出现动力中断或转把响应异常，请暂停骑行。"
+}

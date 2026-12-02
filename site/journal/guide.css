@@ -1,0 +1,62 @@
+.guide-main {
+  padding-block: clamp(18px, 2.5vw, 36px) clamp(52px, 7vw, 98px);
+}
+.guide-main .breadcrumbs { flex-wrap: wrap; min-height: 28px; margin-bottom: 20px }
+.guide-main .breadcrumbs a { padding-block: 8px }
+.guide-main .eyebrow { margin-bottom: 14px }
+.guide-hero {
+  display: grid; grid-template-columns: 1fr auto; align-items: center;
+  gap: clamp(20px, 4vw, 68px); padding: clamp(28px, 4vw, 64px);
+  background: var(--tint); border-radius: 16px;
+}
+.guide-main h1 { margin: 0; font-size: clamp(36px, 4.5vw, 70px); line-height: 1.06; letter-spacing: -.055em }
+.guide-main h2 { margin: 0; font-size: clamp(24px, 2.5vw, 34px); line-height: 1.18; letter-spacing: -.038em }
+.guide-main .lead { color: var(--muted); font-size: clamp(16px, 1.3vw, 20px); max-width: 59ch; line-height: 1.58; margin: 14px 0 0 }
+.guide-hero .primary-action { margin-top: 24px }
+.guide-screen {
+  display: flex; align-items: baseline; gap: 16px; justify-content: center;
+  width: clamp(140px, 17vw, 238px); padding: 20px 10px 26px;
+  border-radius: 22px; background: #23313c; color: #d5e8de;
+  box-shadow: inset 0 -6px #182530; font: 600 clamp(42px, 5vw, 80px)/1.1 Consolas, monospace;
+}
+.guide-screen i { font: 700 22px/34px Arial, sans-serif; border: 2px solid; border-radius: 50%; text-align: center; width: 36px }
+.note-section { margin-top: clamp(30px, 4.5vw, 64px) }
+.note-section h2 { padding-bottom: 16px; border-bottom: 1px solid var(--line) }
+.note-section p, .step-card p { font-size: 17px; line-height: 1.66; max-width: 68ch; color: var(--muted) }
+.note-section ul { list-style: none; margin: 0; padding: 0 }
+.note-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 20px;
+  padding: 23px 6px; border-bottom: 1px solid var(--line); text-decoration: none;
+}
+.note-row:hover { color: var(--blue); background-color: #f8fafc }
+.note-row strong { font-size: clamp(19px, 1.7vw, 24px); letter-spacing: -.025em }
+.note-row small { display: block; color: var(--muted); font-size: 15px; line-height: 1.55; margin-top: 6px }
+.note-row .arrow { color: var(--blue) }
+.guide-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--blue); text-underline-offset: 4px; font-weight: 600 }
+.guide-link:hover { text-decoration-thickness: 2px }
+.step-layout { display: grid; grid-template-columns: minmax(190px, 1fr) minmax(0, 3fr); gap: clamp(20px, 3vw, 48px); margin-top: 28px }
+.step-rail { padding: 20px 0 }
+.step-rail h2 { font-size: 18px; letter-spacing: -.02em }
+.step-rail ol { list-style: none; padding: 0; margin: 14px 0 0 }
+.step-rail li { padding: 0 0 0 16px; border-left: 2px solid var(--line); color: var(--muted); line-height: 1.35 }
+.step-rail li[aria-current] { border-color: var(--blue); color: var(--ink); font-weight: 700 }
+.step-rail li a, .step-rail li span { display: inline-flex; min-height: 44px; align-items: center; padding: 4px 0; font-size: 15px; text-underline-offset: 4px }
+.step-card { padding: clamp(22px, 3vw, 48px); background: var(--tint); border-radius: 16px; height: fit-content }
+.step-card h3 { font-size: 18px; line-height: 1.5; margin: 26px 0 12px }
+.step-card ol { padding-left: 1.45em; font-size: 17px; line-height: 1.65; max-width: 68ch }
+.step-card li { padding-left: 4px; margin: 6px 0 }
+.step-choice {
+  border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px;
+  min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-bottom: 8px; background: white; font-weight: 600; text-decoration: none;
+}
+.step-choice:hover { border-color: var(--blue); color: var(--blue) }
+.step-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 18px }
+@media (max-width: 700px) {
+  .guide-hero { grid-template-columns: 1fr }
+  .guide-screen { display: none }
+  .step-layout { display: flex; flex-direction: column; gap: 12px; margin-top: 16px }
+  .step-rail { order: 2; padding: 12px 0 }
+  .step-card { order: 1 }
+  .guide-main .breadcrumbs { gap: 8px; font-size: 13px; margin-bottom: 12px }
+}

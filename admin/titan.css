@@ -11,7 +11,9 @@ body .topbar {position:sticky;top:0;z-index:20;background:white;height:var(--hea
 body:has(#review-view:not([hidden])):has(#nav-flows:not([hidden])) .topbar {display:block}
 body:has(#review-view:not([hidden])):has(#nav-flows[hidden]) #main.workspace {margin:0;width:100%}
 body .topbar .top-inner,body .topbar:has(#main-nav[hidden]) .top-inner {height:100%;min-height:0;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 16px}
-.topbar .brand img {display:block;width:104px;height:32px}
+.topbar .top-inner .brand,.topbar:has(#main-nav[hidden]) .brand {flex-direction:row;align-items:center;gap:8px;text-decoration:none}
+.topbar .brand-mark {display:block;width:32px;height:32px;flex:none}
+.topbar .brand-name {color:var(--ink);font-size:16px;font-weight:600;line-height:24px;white-space:nowrap}
 body .topbar .account-actions {margin-left:auto;display:flex;align-items:center;gap:16px}
 body .topbar .identity .ico {width:26px;height:26px;background:#e8f3ff;color:var(--brand);border-color:transparent}
 body .topbar .inbox-link {color:var(--ink)}
@@ -93,7 +95,7 @@ dialog.kb-drawer footer {margin:0;padding:16px 20px;min-height:72px;border-top:1
 }
 @media(max-width:800px) {
   body .topbar {height:auto;min-height:52px}
-  body:has(#main-nav:not([hidden])) .topbar .top-inner {height:auto;display:grid;grid-template-columns:104px minmax(0,1fr);gap:0;padding:0 12px}
+  body:has(#main-nav:not([hidden])) .topbar .top-inner {height:auto;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:0 8px;padding:0 12px}
   body .topbar .top-inner:has(.main-nav:not([hidden])) .brand {grid-area:1/1;min-height:52px}
   body .topbar .top-inner .account-actions {grid-area:1/2;max-width:100%;gap:7px;justify-self:end}
   body .topbar .main-nav {position:static;grid-area:2/1/span 1/span 2;display:flex;flex-direction:row;align-items:center;overflow-x:auto;width:100%;padding:0 0 4px;gap:2px;border:0}

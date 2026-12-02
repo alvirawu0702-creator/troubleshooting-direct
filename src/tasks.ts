@@ -32,7 +32,7 @@ export async function notifyReviewer(db:Db,job:Parameters<Handler>[0],tenant:str
   const reviewUrl=link(reviewId,rows[0]);
   const title=rows[0].title ?? job.payload.title;
   const lines=[returned?'整份排障流已退回':'排障流待审核',title,'修订 '+revision,'提交人 '+submitter];
-  if (reviewUrl.protocol==='http:' && reviewUrl.hostname==='127.0.0.1') lines.push('本机试审，请在运行工作台的电脑上打开审核链接。');
+  if (reviewUrl.protocol==='http:' && reviewUrl.hostname==='127.0.0.1') lines.push('本机试审，请在运行自助排障平台的电脑上打开审核链接。');
   const message=[...lines,reviewUrl.href].join('\n');
   await deliver(recipient,job.id,message,reviewUrl,title);
   return {delivered:true};

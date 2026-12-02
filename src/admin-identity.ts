@@ -161,7 +161,7 @@ export async function createAdminIdentity(db:Db,options:Options) {
     if (actor) {
       if (write) expect(req.headers.origin===origin && equal(req.headers['x-csrf-token'],actor.csrf),403,'请求来源或会话令牌无效，请刷新页面');
     } else {
-      expect(mode!=='local',401,'请先登录工作台');
+      expect(mode!=='local',401,'请先登录自助排障平台');
       expect(auth && config,503,'飞书登录配置不完整，请检查服务端配置');
       const identity=write ? await auth.authorizeWrite(req.headers.cookie,req.headers.origin,req.headers['x-csrf-token'],roles)
         : await auth.current(req.headers.cookie);

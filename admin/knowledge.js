@@ -148,7 +148,7 @@ export function createKnowledgeModule({root,api,session,rememberGeneration,onRen
         impact.innerHTML='<p>确认删除「'+esc(confirmedTitle)+'」？'+esc(summary)+'</p>'+
           (rows.length?'<ul class="kb-delete-flows">'+rows.map(flow=>'<li>'+esc(flow.title||'未命名排障流')+(flow.published?' <span class="kb-tag on">已发布</span>':'')+(flow.shared?' <span class="kb-tag">也关联了其他知识</span>':'')+'</li>').join('')+'</ul>':'')+
           (published?'<p>其中 '+published+' 条已发布，网站同步后将下架。</p>':'')+
-          '<p class="kb-note">删除后无法在工作台恢复。</p>';
+          '<p class="kb-note">删除后无法在平台恢复。</p>';
         token=result.token;submit.disabled=!token;
       }catch(e){if(d.open){impact.replaceChildren();report(error,e);}}
     }

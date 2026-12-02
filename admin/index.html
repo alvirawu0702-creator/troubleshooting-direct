@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#ffffff">
-  <title>知识库 · 排障流生成工作台</title>
+  <title>知识目录 · 自助排障平台</title>
   <link rel="stylesheet" href="/admin/style.css">
   <link rel="stylesheet" href="/admin/flow-canvas.css">
   <link rel="stylesheet" href="/admin/knowledge.css">
@@ -32,9 +32,9 @@
     </defs>
   </svg>
   <header class="topbar"><div class="top-inner">
-    <a class="brand" href="#flows" aria-label="泰坦平台 · 排障流资料库"><img src="/admin/titan-brand.svg" width="104" height="32" alt="泰坦平台"></a>
+    <a class="brand" href="#flows" aria-label="自助排障平台 · 排障流资料库"><img class="brand-mark" src="/admin/titan-brand.svg" width="32" height="32" alt=""><span class="brand-name">自助排障平台</span></a>
     <nav class="main-nav" id="main-nav" aria-label="主导航" hidden>
-      <a href="#knowledge" id="nav-knowledge" aria-label="知识库" title="知识库" hidden><svg class="ico" aria-hidden="true"><use href="#i-knowledge"/></svg><span>知识库</span></a>
+      <a href="#knowledge" id="nav-knowledge" aria-label="知识目录" title="知识目录" hidden><svg class="ico" aria-hidden="true"><use href="#i-knowledge"/></svg><span>知识目录</span></a>
       <a href="#flows" id="nav-flows" aria-label="排障流" title="排障流"><svg class="ico" aria-hidden="true"><use href="#i-flow"/></svg><span>排障流</span></a>
       <a href="#analytics" id="nav-analytics" aria-label="排障分析" title="排障分析" hidden><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg><span>排障分析</span></a>
       <a href="#settings" id="nav-settings" aria-label="系统设置" title="系统设置" hidden><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg><span>系统设置</span></a>
@@ -43,7 +43,7 @@
     <div class="account-actions" id="account-actions" hidden><a href="#reviews" id="nav-reviews" class="inbox-link" hidden>我的审核</a><a class="identity" id="identity"><svg class="ico"><use href="#i-user"/></svg><span id="identity-label">正在连接</span></a><button class="header-logout" id="header-logout" type="button" hidden>退出</button></div>
   </div></header>
   <main class="workspace" id="main" tabindex="-1">
-    <div id="global-status" role="status" aria-live="polite">正在连接工作台…</div>
+    <div id="global-status" role="status" aria-live="polite">正在连接平台…</div>
     <section id="access" class="panel access" aria-labelledby="access-heading" hidden>
       <div class="access-intro">
         <span class="access-mark" aria-hidden="true"><svg class="ico"><use href="#i-id"/></svg></span>
@@ -67,7 +67,7 @@
             <label for="login-password">密码</label><input id="login-password" name="password" type="password" autocomplete="current-password" required>
             <p id="password-login-status" class="feedback" role="status"></p>
           </div>
-          <div class="action-row access-actions"><button type="submit" class="primary">登录工作台</button></div>
+          <div class="action-row access-actions"><button type="submit" class="primary">登录</button></div>
         </form>
       </div>
       <div class="action-row access-actions">
@@ -75,7 +75,7 @@
       </div>
     </section>
     <section id="analytics-view" hidden aria-label="排障路径分析"></section>
-    <section id="knowledge-view" hidden aria-label="知识管理"></section>
+    <section id="knowledge-view" hidden aria-label="知识目录"></section>
     <section id="library" hidden aria-labelledby="library-heading">
       <div class="panel list-panel">
         <div class="list-tools">
@@ -188,11 +188,11 @@
         <a role="tab" id="tab-accounts" aria-selected="false" aria-controls="panel-accounts" tabindex="-1" href="#settings/accounts">账号管理</a>
         <a role="tab" id="tab-approval" aria-selected="false" aria-controls="panel-approval" tabindex="-1" href="#settings/approval">审批流程</a>
         <a role="tab" id="tab-external" aria-selected="false" aria-controls="panel-external" tabindex="-1" href="#settings/external">外部系统跳转配置</a>
-        <a role="tab" id="tab-knowledge-api" aria-selected="false" aria-controls="panel-knowledge-api" tabindex="-1" href="#settings/knowledge-api">知识库 API</a>
+        <a role="tab" id="tab-knowledge-api" aria-selected="false" aria-controls="panel-knowledge-api" tabindex="-1" href="#settings/knowledge-api">企业知识库 API</a>
       </div>
       <div class="settings-panels">
         <section class="panel setting-panel" id="panel-knowledge-api" role="tabpanel" aria-labelledby="tab-knowledge-api" hidden>
-          <div class="settings-head"><div><h2>知识库 API</h2><p>为后续从企业知识库导入内容保存连接配置。</p></div><span class="connection-state">预留 · 未启用</span></div>
+          <div class="settings-head"><div><h2>企业知识库 API</h2><p>为后续从企业知识库导入内容保存连接配置。</p></div><span class="connection-state">预留 · 未启用</span></div>
           <form id="kb-api-form" autocomplete="off">
             <div class="setting-row"><label for="kb-api-url">服务地址</label><input type="url" id="kb-api-url" placeholder="https://" maxlength="2048" spellcheck="false"></div>
             <div class="setting-row"><label for="kb-api-auth">鉴权方式</label><select id="kb-api-auth"><option value="bearer">Bearer Token</option><option value="key">API Key</option><option value="none">无需鉴权</option></select></div>
@@ -214,7 +214,7 @@
           <button type="button" class="secondary settings-retry" data-reload="model" hidden>重新读取模型配置</button>
         </section>
         <section class="panel setting-panel" id="panel-feishu" role="tabpanel" aria-labelledby="tab-feishu" hidden>
-          <div class="settings-head"><div><h2>飞书身份</h2><p>管理企业应用、登录回调和工作台成员权限。</p></div><span class="connection-state" id="feishu-state"></span></div>
+          <div class="settings-head"><div><h2>飞书身份</h2><p>管理企业应用、登录回调和平台成员权限。</p></div><span class="connection-state" id="feishu-state"></span></div>
           <div class="settings-account"><div id="account-detail" class="account-detail"></div>
             <a class="secondary" id="feishu-login" href="/admin/auth/login" hidden>使用飞书登录</a>
             <button class="secondary" id="logout" type="button" hidden>退出飞书登录</button>
@@ -241,7 +241,7 @@
             <div id="member-list"></div>
             <form id="member-form" autocomplete="off">
               <label class="field-label" for="member-id">成员 Open ID</label><input id="member-id" type="text" required placeholder="ou_…" maxlength="256" spellcheck="false">
-              <fieldset class="member-roles"><legend class="field-label">工作台权限</legend>
+              <fieldset class="member-roles"><legend class="field-label">平台权限</legend>
               <label><input name="member-role" value="editor" type="checkbox" checked> 编辑者</label><label><input name="member-role" value="reviewer" type="checkbox"> 审核员</label><label><input name="member-role" value="admin" type="checkbox"> 管理员</label></fieldset>
               <label class="check-label"><input id="member-active" type="checkbox" checked><span>启用此成员</span></label>
               <button type="submit" class="secondary action-end">保存成员权限</button>
@@ -252,7 +252,7 @@
           <button type="button" class="secondary settings-retry" data-reload="feishu" hidden>重新读取飞书配置</button>
         </section>
         <section class="panel setting-panel" id="panel-accounts" role="tabpanel" aria-labelledby="tab-accounts" hidden>
-          <div class="settings-head"><div><h2>密码登录账号</h2><p>管理可使用账号密码登录工作台的成员。</p></div></div>
+          <div class="settings-head"><div><h2>密码登录账号</h2><p>管理可使用账号密码登录平台的成员。</p></div></div>
           <div id="accounts-content">
             <div class="action-row account-toolbar"><button type="button" class="primary" id="account-create">新建账号</button></div>
             <ul class="password-accounts" id="accounts-list" aria-label="密码登录账号"></ul>
@@ -264,7 +264,7 @@
               <h3 id="account-dialog-title">新建账号</h3>
               <label for="manage-username">登录账号</label><input id="manage-username" autocomplete="off" spellcheck="false" autocapitalize="none" maxlength="64" pattern="[a-zA-Z0-9._\-]+" aria-describedby="manage-username-hint" required><small id="manage-username-hint">可用英文字母、数字、点、下划线和短横线。</small>
               <label for="manage-password">密码</label><input id="manage-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" aria-describedby="manage-password-hint"><small id="manage-password-hint"></small>
-              <label for="manage-role">工作台权限</label><select id="manage-role"><option value="editor">编辑者</option><option value="admin">管理员</option></select>
+              <label for="manage-role">平台权限</label><select id="manage-role"><option value="editor">编辑者</option><option value="admin">管理员</option></select>
               <label class="check-label" for="manage-active"><input type="checkbox" id="manage-active" checked> 启用此账号</label>
               <p id="account-form-status" class="feedback" role="status"></p>
               <div class="action-row"><button class="secondary" type="button" id="account-cancel">取消</button><button class="primary" type="submit">保存账号</button></div>

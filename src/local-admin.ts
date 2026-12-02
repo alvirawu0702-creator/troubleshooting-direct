@@ -27,6 +27,7 @@ import {createAdminIdentity} from './admin-identity.ts';
 import {openAdminSettings} from './admin-settings.ts';
 import {requireRole} from './auth.ts';
 import {api} from './api.ts';
+import {setEngineerGrant,setEngineerStore} from './engineer-reader.ts';
 import {pathCatalog,pathReport} from './path-report.ts';
 import {seriesCatalog} from './field-guide-series.ts';
 import {initializeHostedPublisher,pollFieldGuide,publishStatus} from './field-guide-publisher.ts';
@@ -182,8 +183,9 @@ async function serve(req:IncomingMessage,res:ServerResponse) {
     return send(res,publicPairing);
   }
   if(path==='/admin/feishu/card-callback') return handleFeishuReviewCallback(db,identity.notificationConfig(),req,res);
-  if(path==='/api/events' || path.startsWith('/api/public/') || (hosted && (path.startsWith('/api/') || path==='/health'))) {
-    const cfg=hosted?identity.notificationConfig():undefined;
+  const engineerRoute=path.startsWith('/api/engineer/') || path.startsWith('/api/internal/');
+  if(engineerRoute || path==='/api/events' || path.startsWith('/api/public/') || (hosted && (path.startsWith('/api/') || path==='/health'))) {
+    const cfg=hosted || engineerRoute?identity.notificationConfig():undefined;
     if(!publicRouter || apiCredentials?.appId!==cfg?.appId || apiCredentials?.appSecret!==cfg?.appSecret || apiCredentials?.tenantKey!==cfg?.tenantKey) {
       publicRouter=api(db,{appId:cfg?.appId||'',appSecret:cfg?.appSecret||'',tenantKey:cfg?.tenantKey||'',origin,redirectUri:origin+'/api/auth/callback'});
       apiCredentials=cfg;
@@ -280,6 +282,11 @@ async function serve(req:IncomingMessage,res:ServerResponse) {
   if(oldServiceRoute) throw new HttpError(410,'默认地址已移至系统设置的外部系统跳转配置，请刷新后台');
   const body=await jsonBody(req,workflowWrite || path==='/admin/api/workflow/preview'?320*1024:isSettings || visibility?8192:16*1024*1024);
   if(req.method==='POST' && workflowWrite) return send(res,await saveAdminWorkflow(db,modelStatus().model,editor,body));
+  if(req.method==='POST' && ['/admin/api/settings/engineer-grant','/admin/api/settings/engineer-store'].includes(path)) {
+    expect(identity.notificationConfig()?.tenantKey===editor.tenant,409,'请先绑定工程师所属飞书租户');
+    if(path.endsWith('/engineer-store'))return send(res,await setEngineerStore(db,editor.tenant,editor.id,body.storeId,body.enabled));
+    return send(res,await setEngineerGrant(db,editor.tenant,editor.id,body.openId,body.enabled,body.storeId));
+  }
   if(req.method==='POST' && path==='/admin/api/settings/accounts') return send(res,await identity.saveAccount(editor,undefined,body));
   const account=/^\/admin\/api\/settings\/accounts\/(pwd_[a-f0-9-]{36})$/.exec(path);
   if(req.method==='PATCH' && account) return send(res,await identity.saveAccount(editor,account[1],body));

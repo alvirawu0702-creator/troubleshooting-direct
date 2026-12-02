@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEq
 import { expect, HttpError } from './errors.ts';
 
 import type { Db } from './db.ts';
-export type AuthConfig = {appId:string; appSecret:string; tenantKey:string; origin:string; redirectUri:string; adminConsole?:boolean};
+export type AuthConfig = {appId:string; appSecret:string; tenantKey:string; origin:string; redirectUri:string; adminConsole?:boolean; engineerReader?:boolean};
 export type Principal = {id:string; roles:string[]; csrf:string; displayName?:string};
 /** Recheck a local grant immediately before a mutation. Holding this row lock until commit
  * makes the write and its outbox/audit records atomic with respect to local revocations. */
@@ -63,10 +63,11 @@ function unseal(value:string,secret:string) {
 }
 
 export function createAuth(db:Db,cfg:AuthConfig,transport:typeof fetch=fetch) {
-  // Only the dedicated loopback console can use HTTP. Other callers always require HTTPS.
-  const local = cfg.adminConsole === true && /^http:\/\/127\.0\.0\.1(?::\d+)?$/.test(cfg.origin) &&
+  // The loopback editor uses path-scoped development cookies. The reader always uses Secure cookies.
+  const local = !cfg.engineerReader && cfg.adminConsole === true && /^http:\/\/127\.0\.0\.1(?::\d+)?$/.test(cfg.origin) &&
     cfg.redirectUri === cfg.origin+'/admin/auth/callback';
-  const prefix = local ? 'flow-admin-'+(new URL(cfg.origin).port || '80')+'-' :
+  const audience = cfg.engineerReader ? 'engineer' : 'workbench';
+  const prefix = cfg.engineerReader ? '__Host-flow-engineer-' : local ? 'flow-admin-'+(new URL(cfg.origin).port || '80')+'-' :
     (cfg.adminConsole ? '__Host-flow-admin-' : '__Host-flow-');
   const SESSION = prefix+'session', LOGIN = prefix+'login';
   const cookie = (key:string,value:string,age:number) => key+'='+value+
@@ -75,7 +76,10 @@ export function createAuth(db:Db,cfg:AuthConfig,transport:typeof fetch=fetch) {
     let ok = false;
     try {
       const redirect = new URL(cfg.redirectUri);
-      ok = (redirect.protocol === 'https:' || local) && redirect.origin === cfg.origin &&
+      const localEngineer = cfg.engineerReader===true && process.env.NODE_ENV!=='production' &&
+        /^http:\/\/127\.0\.0\.1(?::\d+)?$/.test(cfg.origin) &&
+        cfg.redirectUri===cfg.origin+'/api/engineer/auth/callback';
+      ok = (redirect.protocol === 'https:' || local || localEngineer) && redirect.origin === cfg.origin &&
         !redirect.username && !redirect.password && !redirect.hash && !redirect.search;
     } catch { /* configuration is checked only on auth routes */ }
     if (!ok || !cfg.appId || !cfg.appSecret || !cfg.tenantKey) throw new HttpError(503,'飞书身份服务尚未配置');
@@ -107,14 +111,14 @@ export function createAuth(db:Db,cfg:AuthConfig,transport:typeof fetch=fetch) {
     return {id:data.open_id as string,displayName:typeof data.name==='string' ? data.name.slice(0,200) : undefined};
   }
 
-  async function startLogin(reviewId:string|null=null,directoryAdmin:string|null=null) {
+  async function startLogin(reviewId:string|null=null,directoryAdmin:string|null=null,returnPath:string|null=null) {
     configured();
     const state=nonce(),browser=nonce(),verifier=nonce();
     await db.tx(async tx=>{
       await tx.query('DELETE FROM auth_challenges WHERE expires_at <= now()');
       await tx.query('DELETE FROM auth_sessions WHERE expires_at <= now()');
-      await tx.query("INSERT INTO auth_challenges(state_hash,browser_hash,verifier,expires_at,review_id,directory_admin) VALUES($1,$2,$3,now()+interval '10 minutes',$4,$5)",
-        [digest(state),digest(browser),verifier,reviewId,directoryAdmin]);
+      await tx.query("INSERT INTO auth_challenges(state_hash,browser_hash,verifier,expires_at,review_id,directory_admin,audience,return_path) VALUES($1,$2,$3,now()+interval '10 minutes',$4,$5,$6,$7)",
+        [digest(state),digest(browser),verifier,reviewId,directoryAdmin,audience,returnPath]);
     });
     const url = new URL('https://accounts.feishu.cn/open-apis/authen/v1/authorize');
     url.search = new URLSearchParams({client_id:cfg.appId,response_type:'code',redirect_uri:cfg.redirectUri,state,
@@ -131,14 +135,23 @@ export function createAuth(db:Db,cfg:AuthConfig,transport:typeof fetch=fetch) {
     return rows.length>0;
   }
 
+  async function cancelEngineerLogin(state:string,header?:string) {
+    const browser=cookieValue(header,LOGIN);
+    expect(cfg.engineerReader && browser && /^[A-Za-z0-9_-]{43}$/.test(state),403,'登录请求无效或已过期');
+    const {rows:[challenge]}=await db.query(`DELETE FROM auth_challenges WHERE state_hash=$1 AND browser_hash=$2
+      AND expires_at>now() AND audience='engineer' RETURNING return_path`,[digest(state),digest(browser)]);
+    expect(challenge?.return_path,403,'登录请求无效或已过期');
+    return {returnPath:challenge.return_path as string,setCookie:cookie(LOGIN,'',0)};
+  }
+
   async function finishLogin(input:{code:string;state:string;cookie?:string;expectedId?:string}) {
     configured();
     const browser = cookieValue(input.cookie,LOGIN);
     if (!browser || !/^[A-Za-z0-9_-]{43}$/.test(input.state) || !input.code || typeof input.code!=='string' || input.code.length>4096)
       throw new FeishuBindingError('session','登录请求无效或已过期');
     const {rows:[challenge]}=await db.query(
-      'DELETE FROM auth_challenges WHERE state_hash=$1 AND browser_hash=$2 AND expires_at>now() RETURNING verifier,review_id,directory_admin',
-      [digest(input.state),digest(browser)]);
+      'DELETE FROM auth_challenges WHERE state_hash=$1 AND browser_hash=$2 AND expires_at>now() AND audience=$3 RETURNING verifier,review_id,directory_admin,return_path',
+      [digest(input.state),digest(browser),audience]);
     if (!challenge) throw new FeishuBindingError('session','登录请求无效或已过期');
     const token=await provider('authen/v2/oauth/token',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({grant_type:'authorization_code',client_id:cfg.appId,client_secret:cfg.appSecret,
@@ -153,26 +166,26 @@ export function createAuth(db:Db,cfg:AuthConfig,transport:typeof fetch=fetch) {
       await tx.query('INSERT INTO auth_members(tenant_key,open_id) VALUES ($1,$2) ON CONFLICT DO NOTHING',[cfg.tenantKey,id]);
       const {rows:[member]}=await tx.query('SELECT active FROM auth_members WHERE tenant_key=$1 AND open_id=$2 FOR SHARE',[cfg.tenantKey,id]);
       if (!member?.active) throw new FeishuBindingError('disabled','成员权限已停用');
-      await tx.query("INSERT INTO auth_sessions(session_hash,tenant_key,open_id,csrf,token_cipher,expires_at) VALUES ($1,$2,$3,$4,$5,now()+$6*interval '1 second')",
-        [digest(session),cfg.tenantKey,id,nonce(),seal(token.access_token,cfg.appSecret),age]);
+      await tx.query("INSERT INTO auth_sessions(session_hash,tenant_key,open_id,csrf,token_cipher,expires_at,audience) VALUES ($1,$2,$3,$4,$5,now()+$6*interval '1 second',$7)",
+        [digest(session),cfg.tenantKey,id,nonce(),seal(token.access_token,cfg.appSecret),age,audience]);
     });
-    return {id,reviewId:challenge.review_id as string|null,directoryAuthorized:!!challenge.directory_admin,setCookie:[cookie(SESSION,session,age),cookie(LOGIN,'',0)]};
+    return {id,returnPath:challenge.return_path as string|null,reviewId:challenge.review_id as string|null,directoryAuthorized:!!challenge.directory_admin,setCookie:[cookie(SESSION,session,age),cookie(LOGIN,'',0)]};
   }
 
   async function current(header?:string):Promise<Principal> {
     configured();
     const session=cookieValue(header,SESSION);
     if (!session) throw new HttpError(401,'请先登录');
-    const key=[digest(session),cfg.tenantKey];
+    const key=[digest(session),cfg.tenantKey,audience];
     const {rows:[record]}=await db.query(`SELECT open_id,token_cipher FROM auth_sessions
-      WHERE session_hash=$1 AND tenant_key=$2 AND expires_at>now()`,key);
+      WHERE session_hash=$1 AND tenant_key=$2 AND expires_at>now() AND audience=$3`,key);
     if (!record) throw new HttpError(401,'会话已过期');
     const user=await identity(unseal(record.token_cipher,cfg.appSecret));
     if (user.id!==record.open_id) throw new HttpError(403,'会话身份不匹配');
     // Recheck local session and roles after the remote call, which can outlive a revocation.
     const {rows:[member]}=await db.query(`SELECT s.csrf,m.roles,m.active FROM auth_sessions s
       JOIN auth_members m USING(tenant_key,open_id)
-      WHERE s.session_hash=$1 AND s.tenant_key=$2 AND s.expires_at>now()`,key);
+      WHERE s.session_hash=$1 AND s.tenant_key=$2 AND s.expires_at>now() AND s.audience=$3`,key);
     if (!member) throw new HttpError(401,'会话已过期');
     if (!member.active) throw new HttpError(403,'成员权限已停用');
     return {id:record.open_id,roles:member.roles,csrf:member.csrf,displayName:user.displayName};
@@ -188,7 +201,7 @@ export function createAuth(db:Db,cfg:AuthConfig,transport:typeof fetch=fetch) {
 
   async function logout(header?:string) {
     const token=cookieValue(header,SESSION);
-    if (token) await db.query('DELETE FROM auth_sessions WHERE session_hash=$1',[digest(token)]);
+    if (token) await db.query('DELETE FROM auth_sessions WHERE session_hash=$1 AND audience=$2',[digest(token),audience]);
     return {setCookie:cookie(SESSION,'',0)};
   }
 
@@ -223,7 +236,7 @@ export function createAuth(db:Db,cfg:AuthConfig,transport:typeof fetch=fetch) {
     expect(!pageToken || pageToken.length<=2048,422,'目录分页参数无效');
     const {rows:[record]}=await db.query(`SELECT token_cipher FROM auth_sessions JOIN auth_members USING (tenant_key,open_id)
       WHERE session_hash=$1 AND tenant_key=$2 AND open_id=$3 AND expires_at>now()
-      AND active AND roles @> ARRAY['admin']`,[digest(cookieValue(header,SESSION)),cfg.tenantKey,id]);
+      AND audience='workbench' AND active AND roles @> ARRAY['admin']`,[digest(cookieValue(header,SESSION)),cfg.tenantKey,id]);
     expect(record,403,'请使用已登录的企业管理员账号搜索通讯录');
     const search=new URLSearchParams({query,page_size:'20'});
     if (pageToken) search.set('page_token',pageToken);
@@ -239,6 +252,6 @@ export function createAuth(db:Db,cfg:AuthConfig,transport:typeof fetch=fetch) {
     expect(!data.has_more || (typeof data.page_token==='string' && data.page_token),502,'飞书通讯录分页信息缺失，请重新搜索');
     return {items:[...users.values()],pageToken:data.has_more?data.page_token as string:null};
   }
-  return {startLogin,finishLogin,cancelDirectoryLogin,current,authorizeWrite,logout,setMember,listMembers,searchPeople};
+  return {startLogin,finishLogin,cancelDirectoryLogin,cancelEngineerLogin,current,authorizeWrite,logout,setMember,listMembers,searchPeople};
 }
 

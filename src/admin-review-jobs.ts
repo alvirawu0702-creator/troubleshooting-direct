@@ -53,7 +53,7 @@ const plain=(content:string)=>({tag:'plain_text',content});
 
 export function reviewCard(title:string,revision:number,preview:URL,options:{notificationId?:string;status?:string}) {
   const text=[title,'修订 '+revision];
-  if (preview.hostname==='127.0.0.1') text.push('本机试审，请在运行工作台的电脑上打开预览。');
+  if (preview.hostname==='127.0.0.1') text.push('本机试审，请在运行自助排障平台的电脑上打开预览。');
   if (options.status) text.push(options.status);
   const previewButton={tag:'button',text:plain('预览排障流'),url:preview.href};
   const decisions=options.notificationId ? [

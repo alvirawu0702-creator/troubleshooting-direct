@@ -1,0 +1,15 @@
+.site-nav .language-switch { display: flex; align-items: center; }
+.site-nav .language-switch a { color: var(--muted); min-height: 44px; border-left: 1px solid var(--line); padding-left: 12px; }
+@media (max-width: 540px) {
+  .site-header .header-inner { flex-wrap: wrap; gap: 0 8px; }
+  .site-header .wordmark { font-size: clamp(17px, 4.1vw, 22px); gap: 6px; }
+  .site-header .site-nav { gap: 6px; }
+  .site-header .site-nav a { font-size: 14px; min-width: 36px; }
+  .site-header .mark { width: 18px; height: 21px; }
+  .site-header .mark::after { width: 9px; left: 5px; height: 2px; top: 5px; }
+  .site-header .language-switch a { padding-left: 4px; }
+}
+
+.repair-handoff { margin-top: 20px; padding: 16px 20px; background: #f0f4f7; border-radius: 8px; }
+.repair-handoff summary { cursor:pointer; font-weight:650; min-height:44px; align-content:center; }
+.repair-handoff ul { padding-left: 1.4em; }

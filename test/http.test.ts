@@ -1,5 +1,6 @@
 import {testDb,testService} from './test-db.ts';
 import test from 'node:test';
+import sharp from 'sharp';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {randomUUID} from 'node:crypto';
@@ -18,7 +19,7 @@ test('HTTP import, frozen review, dual views, approval protection and withdrawal
   const db=await testDb();
   const dir=await mkdtemp(join(tmpdir(),'flow-http-'));
   const original:{[key:string]:string|undefined}={};
-  for (const [key,value] of Object.entries({OBJECT_DIR:dir,S3_BUCKET:'',NODE_ENV:'test'})) {
+  for (const [key,value] of Object.entries({OBJECT_DIR:dir,S3_BUCKET:'',NODE_ENV:'test',FIELD_GUIDE_ENGINEER_ENABLED:'1',FIELD_GUIDE_ENGINEER_ORIGIN:'https://reader.example'})) {
     original[key]=process.env[key];
     process.env[key]=value;
   }
@@ -58,6 +59,20 @@ test('HTTP import, frozen review, dual views, approval protection and withdrawal
     assert.equal(who.id,id);
     return {cookie,csrf:who.csrf};
   }
+  async function engineerLogin(id:string,target:string) {
+    const res=await fetch(origin+'/api/engineer/auth/login?'+new URLSearchParams({returnTo:target}),{redirect:'manual'});
+    assert.equal(res.status,302);
+    const next=new URL(res.headers.get('location')!);
+    assert.equal(next.searchParams.get('redirect_uri'),'https://reader.example/api/engineer/auth/callback');
+    const callback=await fetch(origin+'/api/engineer/auth/callback?'+new URLSearchParams({code:id,state:next.searchParams.get('state')!}),
+      {redirect:'manual',headers:{Cookie:res.headers.getSetCookie()[0].split(';')[0]}});
+    assert.equal(callback.status,302);
+    assert.equal(callback.headers.get('location'),target);
+    const cookie=callback.headers.getSetCookie()[0].split(';')[0];
+    const me=await fetch(origin+'/api/engineer/auth/me',{headers:{Cookie:cookie}});
+    assert.equal(me.status,200);
+    return {cookie,csrf:(await me.json()).csrf};
+  }
   async function req(path:string,method='GET',body?:object,user?:Session,expected=200,overrides:Record<string,string>={}) {
     const headers:Record<string,string>={'Content-Type':'application/json',...overrides};
     if(user) Object.assign(headers,{Cookie:user.cookie,Origin:cfg.origin,'X-CSRF-Token':user.csrf},overrides);
@@ -73,6 +88,9 @@ test('HTTP import, frozen review, dual views, approval protection and withdrawal
   const graph:FlowGraph=JSON.parse(await readFile(new URL('../samples/alarm-14.json',import.meta.url),'utf8'));
   graph.service=testService;
   graph.seriesCodes=['K135'];
+  const image=await sharp({create:{width:2,height:2,channels:3,background:'#eee'}}).png().toBuffer();
+  const asset=await req('/api/media','POST',{contentBase64:image.toString('base64'),filename:'sample.png',alt:'测试图',rights:'测试',audience:'internal'},admin);
+  graph.steps.find(s=>s.actor==='professional')!.media=[{assetId:asset.id,alt:'测试图',required:false,kind:'image'}];
   const f=await req('/api/flows','POST',{slug:'test-14',service:graph.service},admin);
   const raw='私有验收用的原文片段，仅限后台对照';
   const imp=await req('/api/knowledge/imports','POST',{kind:'text',title:'模拟观察',content:raw},admin);
@@ -116,7 +134,63 @@ test('HTTP import, frozen review, dual views, approval protection and withdrawal
   assert.ok(!JSON.stringify(summary).includes(last.body));
   assert.ok(!JSON.stringify(summary).includes(raw));
   await req('/api/internal/flows/test-14','GET',undefined,undefined,401);
-  const internal=await req('/api/internal/flows/test-14','GET',undefined,member);
+  const path='/api/internal/releases/'+releaseId+'/engineer-view?slug=test-14';
+  const media='/api/internal/releases/'+releaseId+'/media/'+asset.id+'?slug=test-14';
+  const target='/compact/?slug=test-14&releaseId='+releaseId+'&lang=zh';
+  const challenge=await fetch(origin+'/api/engineer/auth/login?'+new URLSearchParams({returnTo:target+'&unused=discard'}),{redirect:'manual'});
+  const cancelState=new URL(challenge.headers.get('location')!).searchParams.get('state')!;
+  const cancelCookie=challenge.headers.getSetCookie()[0].split(';')[0];
+  const cancelled=await fetch(origin+'/api/engineer/auth/callback?'+new URLSearchParams({error:'access_denied',state:cancelState}),
+    {redirect:'manual',headers:{Cookie:cancelCookie}});
+  assert.equal(cancelled.status,302);
+  assert.equal(cancelled.headers.get('location'),target+'&auth=cancelled');
+  await req('/api/engineer/auth/callback?'+new URLSearchParams({error:'access_denied',state:cancelState}),'GET',undefined,undefined,403,{Cookie:cancelCookie});
+  const eng=await engineerLogin('ou_member',target);
+  await req(path,'GET',undefined,member,401);
+  await req('/api/internal/flows/test-14','GET',undefined,eng,403);
+  await req(media,'GET',undefined,eng,403);
+  await req('/api/members/ou_member/engineer-grant','PUT',{enabled:true,storeId:'alpha'},member,403);
+  await req('/api/members/ou_member/engineer-grant','PUT',{enabled:true,storeId:'alpha'},admin);
+  const internal=await req(path,'GET',undefined,eng);
+  assert.equal(internal.slug,'test-14');
+  assert.equal(internal.flowId,f.id);
+  assert.equal(internal.graph.steps.length,graph.steps.length);
+  assert.equal(internal.graph.steps.flatMap((s:any)=>s.actions).length,graph.steps.flatMap(s=>s.actions).length);
+  assert.ok(!JSON.stringify(internal.graph).includes('"evidence"'));
+  assert.ok(!JSON.stringify(internal.graph).includes('"editor"'));
+  await req(path.replace('test-14','other'),'GET',undefined,eng,404);
+  await req(path.split('?')[0],'GET',undefined,eng,404);
+  const mediaRes=await fetch(origin+media,{headers:{Cookie:eng.cookie}});
+  assert.equal(mediaRes.status,200);
+  assert.ok((await mediaRes.arrayBuffer()).byteLength>0);
+  await req(media.replace(asset.id,'missing'),'GET',undefined,eng,404);
+  await req(media.replace('test-14','other'),'GET',undefined,eng,404);
+  await req('/api/auth/me','GET',undefined,{...eng,cookie:eng.cookie.replace('flow-engineer-','flow-')},401);
+  await req(path,'GET',undefined,{...admin,cookie:admin.cookie.replace('flow-','flow-engineer-')},401);
+  await req('/api/engineer/auth/login?returnTo=https%3A%2F%2Fother.example','GET',undefined,undefined,422);
+  await db.query('UPDATE review SET tenant_key=$1 WHERE id=$2',['another-tenant',rev.id]);
+  await req(path,'GET',undefined,eng,404);
+  await db.query('UPDATE review SET tenant_key=$1 WHERE id=$2',[cfg.tenantKey,rev.id]);
+  const nextGraph={...graph,customTitle:true,title:'第二版',steps:graph.steps.map((s,i)=>i===0?{...s,body:'第二版测试正文'}:s)};
+  const nextDraft=await req('/api/flows/'+f.id+'/drafts','POST',{sourceId:imp.id,graph:nextGraph},admin);
+  const published=await req('/api/drafts/'+nextDraft.id+'/publish','POST',{revision:nextDraft.revision},admin);
+  assert.notEqual(published.releaseId,releaseId);
+  assert.equal((await req(path,'GET',undefined,eng)).graph.steps[0].body,graph.steps[0].body);
+  assert.equal((await req(path.replace(releaseId,published.releaseId),'GET',undefined,eng)).graph.steps[0].body,'第二版测试正文');
+  await db.query('UPDATE flow SET active_release_id=NULL WHERE id=$1',[f.id]);
+  assert.equal((await req(path,'GET',undefined,eng)).releaseId,releaseId);
+  await req('/api/internal/flows/test-14','GET',undefined,eng,404);
+  await db.query('UPDATE flow SET active_release_id=$1 WHERE id=$2',[releaseId,f.id]);
+  assert.deepEqual(await req('/api/internal/flows/test-14','GET',undefined,eng),internal);
+  assert.equal((await db.query("SELECT count(*)::int n FROM audit WHERE action='engineer.store' AND resource='alpha'")).rows[0].n,1);
+  await req('/api/engineer-stores/alpha','PUT',{enabled:false},admin);
+  await req('/api/members/ou_member/engineer-grant','PUT',{enabled:true,storeId:'alpha'},admin);
+  for(const item of [path,media,'/api/internal/flows/test-14'])await req(item,'GET',undefined,eng,403);
+  await req('/api/engineer-stores/alpha','PUT',{enabled:true},admin);
+  assert.equal((await req(path,'GET',undefined,eng)).releaseId,releaseId);
+  process.env.FIELD_GUIDE_ENGINEER_ENABLED='0';
+  for(const item of [path,media,'/api/internal/flows/test-14'])await req(item,'GET',undefined,eng,404);
+  process.env.FIELD_GUIDE_ENGINEER_ENABLED='1';
   assert.equal(internal.releaseId,releaseId);
   assert.ok(internal.graph.steps.some((s:any)=>s.id===last.id));
   const start=await req(publicPath+'/steps/resolve','POST',{answers:[]});
@@ -143,7 +217,7 @@ test('HTTP import, frozen review, dual views, approval protection and withdrawal
   await req(publicPath+'/steps/resolve','POST',{answers:[]},undefined,404);
   await req(publicPath+'/media/asset','POST',{answers:[]},undefined,404);
   await req('/api/events','POST',{events:[{...event,event_id:randomUUID()}]},undefined,404);
-  await req('/api/internal/flows/test-14','GET',undefined,member,404);
+  for(const resource of [path,media,'/api/internal/flows/test-14'])await req(resource,'GET',undefined,eng,404);
   await db.query('UPDATE flow SET disabled=false WHERE id=$1',[f.id]);
   assert.equal((await req(publicPath)).releaseId,releaseId);
   const active=(await req('/api/flows','GET',undefined,admin))[0];
@@ -154,4 +228,16 @@ test('HTTP import, frozen review, dual views, approval protection and withdrawal
   assert.equal((await req(publicPath,'GET',undefined,undefined,410)).details.service.ticket,graph.service.ticket);
   await req(publicPath+'/steps/resolve','POST',{answers:[]},undefined,410);
   await req('/api/public/flows/test-14','GET',undefined,undefined,503);
+  await req(path,'GET',undefined,eng,410);
+  await req(media,'GET',undefined,eng,410);
+  await req('/api/engineer/auth/logout','POST',{},eng,403);
+  await req('/api/engineer/auth/logout','POST',{},eng,200,{Origin:'https://reader.example'});
+  await req(path,'GET',undefined,eng,401);
+  const second=await engineerLogin('ou_member',target);
+  await req('/api/members/ou_member/engineer-grant','PUT',{enabled:false},admin);
+  await req(path,'GET',undefined,second,401);
+  const unqualified=await engineerLogin('ou_member',target);
+  await req(path,'GET',undefined,unqualified,403);
+  await req(media,'GET',undefined,unqualified,403);
+  assert.ok((await req('/api/auth/me','GET',undefined,member)).id);
 });

@@ -177,7 +177,7 @@ async function saveConfig(db:Db,actor:Editor,s:AdminSettings,body:any){
   return db.tx(async tx=>{
     await requireRole(tx,actor.tenant,actor.id,['admin']);await tx.query("SELECT pg_advisory_xact_lock(hashtext('kb/api-config'))");
     const old=currentConfig(s);
-    expect(body.enabled===undefined||body.enabled===false,422,'知识库 API 暂未启用');
+    expect(body.enabled===undefined||body.enabled===false,422,'企业知识库 API 暂未启用');
     expect(typeof body.url==='string'&&body.url.length<=2048,422,'服务地址无效');const address=body.url.trim();
     if(address){let url:URL;try{url=new URL(address)}catch{throw new HttpError(422,'请填写 HTTPS 服务地址')}
       expect(url.protocol==='https:'&&!url.username&&!url.password&&!url.search&&!url.hash,422,'请填写不含凭据或查询参数的 HTTPS 服务地址')}

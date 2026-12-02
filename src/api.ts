@@ -1,3 +1,4 @@
+import {engineerReturnPath, readEngineerResource, setEngineerGrant, setEngineerStore} from './engineer-reader.ts';
 import {inheritedTitleJoin} from './flow-title.ts';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomUUID, timingSafeEqual, createHash } from 'node:crypto';
@@ -48,6 +49,9 @@ function binary(res:ServerResponse,bytes:Buffer,mime:string) {
 }
 export function api(db:Db,config:AuthConfig,transport?:typeof fetch) {
   const auth=createAuth(db,config,transport);
+  const engineerOrigin=process.env.FIELD_GUIDE_ENGINEER_ORIGIN || '';
+  const engineerAuth=createAuth(db,{...config,adminConsole:false,engineerReader:true,
+    origin:engineerOrigin,redirectUri:engineerOrigin+'/api/engineer/auth/callback'},transport);
   const routes:Route[]=[];
   const route=(method:string,pattern:string,access:Route['access'],roles:string[],run:Route['run'])=>routes.push({method,pattern,access,roles,run});
   const get=(path:string,roles:string[],run:Route['run'])=>route('GET',path,'read',roles,run);
@@ -91,11 +95,38 @@ export function api(db:Db,config:AuthConfig,transport?:typeof fetch) {
     res.setHeader('Set-Cookie',[...login.setCookie,'__Host-flow-return=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax']);
     res.writeHead(302,{Location:rid?'/api/reviews/'+rid:'/api/auth/me'});res.end();
   });
+  pub('GET','/api/engineer/auth/login',async ({res,url})=>{
+    const target=engineerReturnPath(url.searchParams.get('returnTo'));
+    const login=await engineerAuth.startLogin(null,null,target);
+    res.setHeader('Set-Cookie',login.setCookie);
+    res.writeHead(302,{Location:login.url});res.end();
+  });
+  pub('GET','/api/engineer/auth/callback',async ({req,res,url})=>{
+    const state=url.searchParams.get('state') || '';
+    if(url.searchParams.has('error') && !url.searchParams.has('code')) {
+      const cancelled=await engineerAuth.cancelEngineerLogin(state,req.headers.cookie);
+      res.setHeader('Set-Cookie',cancelled.setCookie);
+      res.writeHead(302,{Location:engineerReturnPath(cancelled.returnPath)+'&auth=cancelled'});res.end();return;
+    }
+    const login=await engineerAuth.finishLogin({state,code:url.searchParams.get('code') || '',cookie:req.headers.cookie});
+    res.setHeader('Set-Cookie',login.setCookie);
+    res.writeHead(302,{Location:engineerReturnPath(login.returnPath)});res.end();
+  });
+  pub('GET','/api/engineer/auth/me',async ({req})=>{
+    const {id,csrf}=await engineerAuth.current(req.headers.cookie);return {id,csrf};
+  });
+  pub('POST','/api/engineer/auth/logout',async ({req,res})=>{
+    await engineerAuth.authorizeWrite(req.headers.cookie,req.headers.origin,req.headers['x-csrf-token']);
+    const logout=await engineerAuth.logout(req.headers.cookie);res.setHeader('Set-Cookie',logout.setCookie);
+    return {signedOut:true};
+  });
   get('/api/auth/me',[],({actor})=>actor);
   write('POST','/api/auth/logout',[],async ({req,res})=>{const r=await auth.logout(req.headers.cookie);res.setHeader('Set-Cookie',r.setCookie);return {signedOut:true};});
   get('/api/reviewers',editing,async ()=>(await db.query("SELECT open_id AS id FROM auth_members WHERE active AND tenant_key=$1 AND roles && ARRAY['reviewer','admin']::text[] ORDER BY open_id",[config.tenantKey])).rows);
   get('/api/members',admin,()=>auth.listMembers());
   write('PUT','/api/members/:id',admin,({actor,body,p})=>auth.setMember(actor,{...body,id:p.id}));
+  write('PUT','/api/members/:id/engineer-grant',admin,({actor,p,body})=>setEngineerGrant(db,config.tenantKey,actor.id,p.id,body.enabled,body.storeId));
+  write('PUT','/api/engineer-stores/:id',admin,({actor,p,body})=>setEngineerStore(db,config.tenantKey,actor.id,p.id,body.enabled));
   get('/api/flows',editing,async ()=> (await db.query(`SELECT f.*,COALESCE(n.title,r.summary->>'title') AS title
     FROM flow f LEFT JOIN flow_release r ON r.id=f.active_release_id ${inheritedTitleJoin('r','f.id')} ORDER BY f.slug`)).rows);
   write('POST','/api/flows',admin,({actor,body})=>configureFlow(db,actor.id,body,config.tenantKey));
@@ -148,15 +179,15 @@ export function api(db:Db,config:AuthConfig,transport?:typeof fetch) {
     });
     binary(res,m.bytes,m.mime);
   });
-  get('/api/internal/flows/:slug',[],async ({p})=>{
-    const r=await one(db,`SELECT r.id,r.graph,n.title FROM flow f JOIN flow_release r ON r.id=f.active_release_id
-      ${inheritedTitleJoin('r')} WHERE f.slug=$1 AND NOT f.disabled AND r.withdrawn_at IS NULL`,[p.slug]);
-    return {releaseId:r.id,graph:r.title==null?r.graph:{...r.graph,title:r.title}};
-  });
-  get('/api/internal/releases/:id/media/:asset',[],async ({p,res})=>{
-    const r=await readable(db,p.id);
-    expect(r.graph.steps.some((s:any)=>s.media?.some((m:any)=>m.assetId===p.asset)),404,'发布版未引用此素材');
-    const m=await readMedia(db,p.asset,false);binary(res,m.bytes,m.mime);
+  const engineerRead=(req:IncomingMessage,input:{slug?:string;releaseId?:string;asset?:string})=>
+    engineerAuth.current(req.headers.cookie).then(actor=>readEngineerResource(db,config.tenantKey,actor,input));
+  pub('GET','/api/internal/flows/:slug',async ({p,req})=>
+    (await engineerRead(req,{slug:p.slug})).view);
+  pub('GET','/api/internal/releases/:id/engineer-view',async ({p,url,req})=>
+    (await engineerRead(req,{releaseId:p.id,slug:url.searchParams.get('slug') ?? ''})).view);
+  pub('GET','/api/internal/releases/:id/media/:asset',async ({p,url,req,res})=>{
+    const {media}=await engineerRead(req,{releaseId:p.id,slug:url.searchParams.get('slug') ?? undefined,asset:p.asset});
+    binary(res,media!.bytes,media!.mime);
   });
   pub('POST','/api/events',({req,body})=>ingestEvents(db,body,{
     clientKey:eventSource(req),
@@ -195,6 +226,8 @@ export function api(db:Db,config:AuthConfig,transport?:typeof fetch) {
       const r=compiled.find(r=>r.method===req.method && r.segments.length===segments.length && r.segments.every((s,i)=>s.startsWith(':')?!!segments[i]:s===segments[i]));
       expect(r,404,'接口不存在');
       routeName=r.pattern;
+      if((r.pattern.startsWith('/api/engineer/') && r.pattern!=='/api/engineer/auth/logout') || r.pattern.startsWith('/api/internal/'))
+        expect(process.env.FIELD_GUIDE_ENGINEER_ENABLED==='1',404,'精简版暂未开放');
       const params:Record<string,string>={};
       for(const [i,s] of r.segments.entries()) if(s.startsWith(':')) params[s.slice(1)]=segments[i];
       let actor:Principal={id:'',roles:[],csrf:''};

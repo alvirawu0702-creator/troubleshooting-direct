@@ -322,7 +322,7 @@ export function publicSummary(g: FlowGraph) {
     service: { ticket: serviceHref(g.service.ticket) || '', store: serviceHref(g.service.store) || '',
       ...(g.service.purchase!==undefined && {purchase:serviceHref(g.service.purchase) || ''}) } };
 }
-export function engineerView(g: FlowGraph): FlowGraph {
+export function engineerView(g: FlowGraph, includeEvidence = true): FlowGraph {
   // Editable draft JSON can contain review notes and extraction metadata. Project known fields
   // before publishing even to authenticated members who do not have editorial privileges.
   const evidence = (e?: Evidence): Evidence | undefined => !evidenceOK(e) || !e ? undefined
@@ -336,16 +336,16 @@ export function engineerView(g: FlowGraph): FlowGraph {
         ...(s.bodyLayout && {bodyLayout:getBodyLayout(s)}),
         ...(s.customButtons && {customButtons:true}),
         ...(s.analyticsOutcome==='unsuccessful' && {analyticsOutcome:s.analyticsOutcome}),
-        question:s.question, phase:s.phase, safety:s.safety, evidence:evidence(s.evidence),
+        question:s.question, phase:s.phase, safety:s.safety, ...(includeEvidence && {evidence:evidence(s.evidence)}),
         requires:s.requires && {...s.requires}, stopWhen:s.stopWhen && {...s.stopWhen},
-        end:s.end && {approved:s.end.approved, requires:{...s.end.requires}, evidence:evidence(s.end.evidence)},
+        end:s.end && {approved:s.end.approved, requires:{...s.end.requires}, ...(includeEvidence && {evidence:evidence(s.end.evidence)})},
         media:s.media && shown.media,
         supplements:s.supplements && shown.supplements,
         actions:s.actions.map(a => ({
           id:a.id, type:a.type, label:a.label, target:a.target,
           ...(a.type==="purchase" && {...(a.url && {url:a.url}),...(a.sku && {sku:a.sku})}),
           ...((a.type==="ticket" || a.type==="store") && a.url && {url:a.url}),
-          sets:a.sets && {...a.sets}, when:a.when && {...a.when}, evidence:a.evidence && evidence(a.evidence)
+          sets:a.sets && {...a.sets}, when:a.when && {...a.when}, ...(includeEvidence && {evidence:evidence(a.evidence)})
         }))
       };
     })
