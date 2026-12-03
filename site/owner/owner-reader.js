@@ -195,13 +195,12 @@ function render(view,state,focus,bodyTools) {
   const stages={
     step:t('Step '+(answers.length+1),'第 '+(answers.length+1)+' 步'),stop:t('Stop troubleshooting','停止排障'),
     complete:t('Troubleshooting complete','排障完成'),resolved:t('Result','排障结果'),
-    ticket:t('Repair notes','维修笔记'),store:t('Repair notes','维修笔记')
+    ticket:t('Service request','售后工单'),store:t('Service center','售后门店')
   };
   const serviceTypes = new Set(['ticket','store','purchase']);
   const genericStop = view.kind==='stop' && view.title===serviceTools?.serviceCopy(language).stop;
   const servicePage = serviceTypes.has(view.kind);
-  const stepTitle = servicePage ? t('Notes for a repair visit','给维修人员的笔记')
-    : genericStop ? t('Stop the check','停止检查') : journalText(view.title,language);
+  const stepTitle = genericStop ? t('Stop the check','停止检查') : journalText(view.title,language);
   clearView(stages[view.kind],stepTitle);
   $('run').dataset.kind=view.kind;
   $('crumb-step').textContent=$('guide-heading').textContent;
@@ -341,9 +340,61 @@ function render(view,state,focus,bodyTools) {
     }
     note.append(label,paragraph,observations);$('body').append(note);
   }
+  function serviceIssue(target) {
+    if(!serviceTools)return t('Service link temporarily unavailable','服务链接暂时不可用');
+    if(!target.linkState && serviceTools.serviceHref(target.url))return '';
+    const status=target.linkState || serviceTools.serviceState(target.url);
+    if(status==='demo')return t('Demo link','演示地址');
+    if(status==='invalid')return t('Invalid link','地址无效');
+    return t('Link unavailable','未配置地址');
+  }
+  if(view.kind==='ticket' || view.kind==='store'){
+    const issue=serviceIssue(view);
+    if(issue)line(aside(stages[view.kind],issue));
+    else {
+      const link=document.createElement('a');
+      link.className='answer';link.textContent=view.title || stages[view.kind];
+      link.href=serviceTools.serviceHref(view.url);
+      linkClick(link,()=>nav('external'));
+      $('actions').append(link);
+    }
+  }
   const click=action=>notify('action_click',state,{step_id:view.stepId,action_id:action.id,answers});
+  const notice=document.createElement('p');
+  notice.setAttribute('role','status');
+  let openingService=false;
+  async function openService(action) {
+    if(openingService || $('actions').inert)return;
+    openingService=true;
+    click(action);
+    notice.textContent=t('Opening the service page…','正在打开服务页面…');
+    $('body').append(notice);
+    try {
+      const next=[...answers,{stepId:view.stepId,actionId:action.id}];
+      const timeout=AbortSignal.any([signal,AbortSignal.timeout(9000)]);
+      const checked=await json('/api/public/releases/'+releaseId+'/steps/resolve',timeout,{answers:next});
+      if(signal.aborted || !section.isConnected || document.hidden || $('actions').inert)return;
+      if(checked.releaseId!==releaseId || checked.kind!==action.type || checked.stepId!==view.stepId ||
+        (checked.acceptedAnswers!==undefined && checked.acceptedAnswers!==next.length)){
+        await load(true);return;
+      }
+      const issue=serviceIssue(checked);
+      if(issue){notice.textContent=issue;return;}
+      location.assign(serviceTools.serviceHref(checked.url));
+    } catch(error) {
+      if(signal.aborted || !section.isConnected)return;
+      if([404,410,422].includes(error.status)){await load(true);return;}
+      notice.textContent=t('The service page could not be opened. Please try again.','暂时无法打开服务页面，请重试。');
+    } finally {openingService=false;}
+  }
   for (const a of view.actions) {
-    if(serviceTypes.has(a.type))continue;
+    if(a.type==='purchase')continue;
+    if(a.type==='ticket' || a.type==='store'){
+      const issue=serviceIssue(a);
+      const service=button(issue ? aside(a.label,issue) : a.label,()=>openService(a),$('actions'));
+      service.disabled=Boolean(issue);
+      continue;
+    }
     button(a.label,()=>{
       const via=click(a);
       const path=nextView(state,{run:true,answers:[...answers,{stepId:view.stepId,actionId:a.id}],trail:[...trail,{title:view.title,label:a.label}]},via);
